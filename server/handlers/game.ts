@@ -4,7 +4,7 @@ import { readRequestBody, verifyTelegramInitData } from '../admin.js';
 import { emo } from '../emoji.js';
 import { escapeHtml, notifyAdmins } from '../notify.js';
 import { databaseIsConfigured, databaseRequest } from '../supabase.js';
-import { resolveFloor } from '../getgems.js';
+import { resolveFloor } from '../marketfloors.js';
 
 type Gift = { id: string; telegram_id?: string; serial: string; collection: string; gift_number: number; model: string; backdrop: string; symbol: string; image: string; source: string; price_rub: number | string | null; seller_id?: string | null };
 type Game = { id: string; win: boolean; chance: number | string; roll: number | string };

@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { databaseIsConfigured, databaseRequest } from '../supabase.js';
-import { refreshAllFloors } from '../getgems.js';
+import { refreshAllFloors } from '../marketfloors.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return res.status(405).json({ error: 'Method not allowed.' }); }
