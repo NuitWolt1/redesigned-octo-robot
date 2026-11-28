@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/api/:fn(admin-check|admin-stats|buy|device|floors|game|gift-lookup|history|manager|mygifts|profile|rates|stats|withdraw)", "destination": "/api/router?fn=:fn" }
+  ]
+}
