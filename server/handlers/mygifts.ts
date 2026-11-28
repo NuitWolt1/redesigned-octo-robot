@@ -51,6 +51,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         backdrop: row.backdrop, backdrop_rarity: row.backdrop_rarity, symbol: row.symbol, symbol_rarity: row.symbol_rarity,
         image: row.image, source: row.source, serial: row.serial, price_rub: price, seller_id: user.id
       }, 'resolution=merge-duplicates,return=representation');
+      await notify(user.id, `${emo('🏷️')} Подарок выставлен на маркет за <b>${price} ₽</b>. При продаже комиссия составит 5% (${(price * 0.05).toFixed(2)} ₽), вам поступит 95% (${(price * 0.95).toFixed(2)} ₽).`);
       await notifyAdmins(`${emo('🎁')} <b>Выставлено на продажу</b>\n${emo('👤')} <code>${user.id}</code>\n${escapeHtml(row.collection)} #${row.gift_number} — ${price} ₽`);
       return res.status(200).json({ item: toItem(await patchPrice(id, price)) });
     }

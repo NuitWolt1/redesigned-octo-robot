@@ -84,3 +84,15 @@ Set the environment variables in `.env.local` for local Vercel dev/functions, or
 - Public users cannot write directly to the Supabase tables; RLS is enabled and `anon`/`authenticated` table privileges are revoked.
 - All mutations pass through Vercel API functions, verify Telegram's signed `initData`, and check the fixed admin ID allowlist.
 - Supabase secret key and Telegram bot token must remain in Vercel Environment Variables only.
+
+
+## Дополнительные изменения маркета
+
+После обновления проекта примените в Supabase SQL Editor миграции из `supabase/`:
+
+1. `migration-market-commission.sql` — продавец получает 95% цены, менеджер — 5%; за NFT, добавленные администратором (без `seller_id`), менеджер получает 100% выручки и ещё 5% комиссии.
+2. `migration-admin-topups.sql` — разрешает отдельный тип операции для пополнений баланса администратором.
+
+По умолчанию Telegram ID менеджера — `951457448`. Если у вас другой менеджер, измените значение в `public.app_settings` для ключа `manager_telegram_id` на его Telegram ID. Переменная `MANAGER_ID` в Vercel должна указывать на тот же ID, чтобы уведомления приходили ему.
+
+При массовом добавлении подарков без указанной цены сервер пытается получить флор коллекции и ставит цену `флор × 1.4`. Если флор получить не удалось, цена остаётся пустой.

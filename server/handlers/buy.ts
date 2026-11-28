@@ -41,8 +41,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const stats = (await databaseRequest<Stats[]>('user_stats', new URLSearchParams({ select: 'balance,spent,purchases,frozen', telegram_id: `eq.${user.id}` }), 'GET'))[0];
     const title = `${escapeHtml(listing.collection)} #${listing.gift_number}`;
     void notify(user.id, `Покупка завершена: <b>${title}</b> за ${price} ₽. Подарок уже в разделе «Мои подарки».`);
-    if (listing.seller_id) void notify(listing.seller_id, `Ваш подарок продан: <b>${title}</b>. На баланс зачислено ${price} ₽.`);
+    if (listing.seller_id) {
+      const fee = Math.round(price * 0.05 * 100) / 100;
+      const payout = Math.round((price - fee) * 100) / 100;
+      void notify(listing.seller_id, `Ваш подарок продан: <b>${title}</b>.\nЦена: ${price} ₽\nКомиссия 5%: ${fee} ₽\nНа баланс зачислено: <b>+${payout} ₽</b>.`);
+    }
     void notifyAdmins(`<b>Покупка на маркете</b>\nПокупатель: <code>${user.id}</code>\n${title} — ${price} ₽${listing.seller_id ? `\nПродавец: <code>${listing.seller_id}</code>` : ''}`);
+    const managerId = (process.env.MANAGER_ID || '951457448').trim();
+    const managerFee = Math.round(price * 0.05 * 100) / 100;
+    void notify(managerId, listing.seller_id
+      ? `Комиссия маркета: <b>+${managerFee} ₽</b> за продажу ${title}.`
+      : `Продан админский NFT: <b>${title}</b>\nВыручка: +${price} ₽\nКомиссия 5%: +${managerFee} ₽\nВсего на баланс: <b>+${(price + managerFee).toFixed(2)} ₽</b>.`);
     return res.status(200).json({
       ok: true, gift: { id: bought.id, collection: bought.collection, number: bought.gift_number },
       stats: { balance: Number(stats?.balance ?? 0), spent: Number(stats?.spent ?? 0), purchases: Number(stats?.purchases ?? 0), frozen: Number(stats?.frozen ?? 0) }

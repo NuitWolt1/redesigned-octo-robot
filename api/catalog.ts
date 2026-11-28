@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { isBotRequest, readRequestBody, verifyAdminInitData } from '../server/admin.js';
 import { SERIAL, giftRow, lookupGift } from '../server/gifts.js';
 import { databaseIsConfigured, databaseRequest } from '../server/supabase.js';
+import { resolveFloor } from '../server/marketfloors.js';
 
 type GiftInput = {
   id: string; collection: string; number: number; model: string; modelRarity: string;
@@ -68,13 +69,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const wanted = links.filter(l => typeof l.serial === 'string' && SERIAL.test(l.serial));
       if (!wanted.length) return res.status(400).json({ error: 'No valid gift links.' });
       const found = await Promise.all(wanted.map(async l => ({ l, r: await lookupGift(l.serial as string) })));
-      const rows = found.flatMap(({ l, r }) => {
-        if (!r.ok) return [];
+      const rows = await Promise.all(found.map(async ({ l, r }) => {
+        if (!r.ok) return null;
         const p = Number(l.price);
-        return [giftRow(r.serial, r, Number.isFinite(p) && p > 0 && p <= 1e9 ? Math.round(p * 100) / 100 : undefined)];
-      });
-      if (rows.length) await databaseRequest<GiftRow[]>('market_gifts', new URLSearchParams({ select: 'id', on_conflict: 'id' }), 'POST', rows, 'resolution=merge-duplicates,return=representation');
-      return res.status(200).json({ added: rows.length, failed: found.filter(f => !f.r.ok).map(f => ({ serial: f.r.serial, error: (f.r as { error: string }).error })) });
+        const explicit = Number.isFinite(p) && p > 0 && p <= 1e9;
+        if (explicit) return giftRow(r.serial, r, Math.round(p * 100) / 100);
+        const floor = await resolveFloor(r.collection || r.serial.split('-')[0]);
+        return floor.ok ? giftRow(r.serial, r, Math.round(floor.floor.rub * 1.4 * 100) / 100) : giftRow(r.serial, r);
+      }));
+      const validRows = rows.filter((row): row is NonNullable<typeof row> => row !== null);
+      if (validRows.length) await databaseRequest<GiftRow[]>('market_gifts', new URLSearchParams({ select: 'id', on_conflict: 'id' }), 'POST', validRows, 'resolution=merge-duplicates,return=representation');
+      return res.status(200).json({ added: validRows.length, failed: found.filter(f => !f.r.ok).map(f => ({ serial: f.r.serial, error: (f.r as { error: string }).error })) });
     }
 
     if (action === 'set_price') {
@@ -118,7 +123,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (action === 'import') {
       const gifts = body.items;
       if (!Array.isArray(gifts) || gifts.length > 500) return res.status(400).json({ error: 'Invalid import list (maximum 500 gifts).'});
-      const rowsToImport = gifts.map(normalizeGift);
+      const rowsToImport = await Promise.all(gifts.map(async (gift) => {
+        const row = normalizeGift(gift);
+        if (row.price_rub === undefined) {
+          const floor = await resolveFloor(row.collection);
+          if (floor.ok) row.price_rub = Math.round(floor.floor.rub * 1.4 * 100) / 100;
+        }
+        return row;
+      }));
       if (!rowsToImport.length) return res.status(200).json({ imported: 0 });
       query.set('on_conflict', 'id');
       const rows = await databaseRequest<GiftRow[]>('market_gifts', query, 'POST', rowsToImport, 'resolution=merge-duplicates,return=representation');

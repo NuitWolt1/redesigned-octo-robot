@@ -81,3 +81,6 @@
 .admin-empty-note{color:var(--muted);font-size:11px;margin:12px 0 2px}
 [data-theme="dark"] .admin-review-row button{background:#39252d;border-color:#67404d;color:#ff9eae}
 @media(max-width:390px){.bottom-nav{grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;padding:4px}.nav-item{gap:4px}.nav-item svg{width:18px;height:18px}.nav-item span{font-size:7.3px;letter-spacing:-.15px}.reviews-summary{padding:13px}.review-score>strong{font-size:29px}.review-card{padding:12px}}
+
+.up-turbo{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:8px 13px;background:var(--panel);color:var(--muted);font-size:12px;font-weight:600;cursor:pointer}
+.up-turbo.active{color:#fbbf24;border-color:#f59e0b;background:rgba(245,158,11,.12)}

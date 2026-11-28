@@ -8,7 +8,7 @@ import { databaseIsConfigured, databaseRequest } from '../supabase.js';
 type Row = { id: string; telegram_id: string; kind: string; title: string; link: string | null; op_type: string | null; amount: number | string; note: string | null; created_at: string };
 const toItem = (r: Row) => ({ id: r.id, kind: r.kind, title: r.title, link: r.link, opType: r.op_type, amount: Number(r.amount), note: r.note, createdAt: Date.parse(r.created_at) });
 const NFT = /(?:https?:\/\/)?t\.me\/nft\/([A-Za-z0-9_]+)-(\d{1,9})/i;
-const OP_TITLES: Record<string, string> = { topup: 'Пополнение через менеджера', profit: 'Прибыль с продаж' };
+const OP_TITLES: Record<string, string> = { topup: 'Пополнение через менеджера', admin_topup: 'Пополнение от администратора', profit: 'Прибыль с продаж' };
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
@@ -55,7 +55,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     } else return res.status(400).json({ error: 'Invalid entry type.' });
     const rows = await databaseRequest<Row[]>('user_history', new URLSearchParams({ select: '*' }), 'POST', row);
     const note = row.kind === 'purchase' ? `${emo('🎁')} Покупка записана: <b>${escapeHtml(row.title)}</b> — ${amount} ₽`
-      : row.op_type === 'profit' ? `${emo('✅')} Прибыль с продаж: <b>+${amount} ₽</b>` : `${emo('✅')} Баланс пополнен через менеджера: <b>+${amount} ₽</b>`;
+      : row.op_type === 'profit' ? `${emo('✅')} Прибыль с продаж: <b>+${amount} ₽</b>` : row.op_type === 'admin_topup' ? `${emo('✅')} Баланс пополнен администратором: <b>+${amount} ₽</b>` : `${emo('✅')} Баланс пополнен через менеджера: <b>+${amount} ₽</b>`;
     await notify(telegramId, note);
     return res.status(201).json({ item: toItem(rows[0]) });
   } catch (error) {

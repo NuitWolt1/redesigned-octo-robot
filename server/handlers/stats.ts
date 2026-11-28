@@ -63,6 +63,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const query = new URLSearchParams({ select: '*', on_conflict: 'telegram_id' });
     const rows = await databaseRequest<StatsRow[]>('user_stats', query, 'POST', { telegram_id: telegramId, balance: next.balance, spent: next.spent, purchases: next.purchases, updated_at: new Date().toISOString() }, 'resolution=merge-duplicates,return=representation');
     const saved = toStats(rows[0]);
+    const balanceDelta = round2(saved.balance - current.balance);
+    if (balanceDelta > 0) {
+      await databaseRequest<unknown[]>('user_history', new URLSearchParams({ select: 'id' }), 'POST', {
+        telegram_id: telegramId, kind: 'operation', op_type: 'admin_topup',
+        title: 'Пополнение от администратора', amount: balanceDelta,
+        note: 'Баланс увеличен администратором'
+      });
+    }
     if (!body.silent) await notify(telegramId, `${emo('✅')} Профиль обновлён\nБаланс: <b>${saved.balance} ₽</b> · Потрачено: <b>${saved.spent} ₽</b> · Покупок: <b>${saved.purchases}</b>`);
     return res.status(200).json(saved);
   } catch (error) {

@@ -85,7 +85,7 @@ create table if not exists public.user_history (
   id uuid primary key default gen_random_uuid(),
   telegram_id text not null check (telegram_id ~ '^[0-9]{1,15}$'),
   kind text not null check (kind in ('purchase', 'operation')),
-  op_type text check (op_type in ('topup', 'profit')),
+  op_type text check (op_type in ('topup', 'admin_topup', 'profit')),
   title text not null,
   link text,
   amount numeric(14,2) not null check (amount > 0),
@@ -107,6 +107,7 @@ create table if not exists public.app_settings (
 alter table public.app_settings enable row level security;
 revoke all on table public.app_settings from anon, authenticated;
 grant select, insert, update, delete on table public.app_settings to service_role;
+insert into public.app_settings (key, value) values ('manager_telegram_id', '951457448') on conflict (key) do nothing;
 notify pgrst, 'reload schema';
 
 -- "My gifts": gifts credited to a user after they send them to the manager; the owner can list them for sale.
@@ -313,7 +314,13 @@ grant execute on function public.play_upgrade(text, uuid, text, numeric, numeric
 
 create or replace function public.buy_market_gift(p_telegram_id text, p_gift_id text, p_price numeric)
 returns public.user_gifts language plpgsql as $$
-declare t public.market_gifts; v_serial text; bought public.user_gifts;
+declare
+  t public.market_gifts;
+  v_serial text;
+  bought public.user_gifts;
+  manager_id text;
+  seller_net numeric(14,2);
+  manager_fee numeric(14,2);
 begin
   select * into t from public.market_gifts where id = p_gift_id for update;
   if not found or t.price_rub is null then raise exception 'gift_unavailable'; end if;
@@ -328,12 +335,35 @@ begin
    where telegram_id = p_telegram_id and balance >= t.price_rub;
   if not found then raise exception 'insufficient_funds'; end if;
 
+  manager_id := coalesce((select value from public.app_settings where key = 'manager_telegram_id'), '951457448');
+  manager_fee := round(t.price_rub * 0.05, 2);
+
   if t.seller_id is not null then
+    seller_net := t.price_rub - manager_fee;
     insert into public.user_stats (telegram_id) values (t.seller_id) on conflict (telegram_id) do nothing;
-    update public.user_stats set balance = balance + t.price_rub, updated_at = now() where telegram_id = t.seller_id;
-    insert into public.user_history (telegram_id, kind, op_type, title, link, amount)
-    values (t.seller_id, 'operation', 'profit', t.collection || ' #' || t.gift_number, t.source, t.price_rub);
+    update public.user_stats set balance = balance + seller_net, updated_at = now() where telegram_id = t.seller_id;
+    insert into public.user_history (telegram_id, kind, op_type, title, link, amount, note)
+    values (t.seller_id, 'operation', 'profit', t.collection || ' #' || t.gift_number,
+            t.source, seller_net, 'Продажа за ' || t.price_rub || ' ₽; комиссия 5%: ' || manager_fee || ' ₽');
+    if manager_fee > 0 then
+      insert into public.user_stats (telegram_id) values (manager_id) on conflict (telegram_id) do nothing;
+      update public.user_stats set balance = balance + manager_fee, updated_at = now() where telegram_id = manager_id;
+      insert into public.user_history (telegram_id, kind, op_type, title, amount, note)
+      values (manager_id, 'operation', 'profit', 'Комиссия 5% с продажи ' || t.collection || ' #' || t.gift_number, manager_fee, 'Комиссия маркетплейса');
+    end if;
     delete from public.user_gifts where serial = v_serial and telegram_id = t.seller_id;
+  else
+    -- Admin-owned listing: the manager receives the full sale amount plus the 5% marketplace fee.
+    insert into public.user_stats (telegram_id) values (manager_id) on conflict (telegram_id) do nothing;
+    update public.user_stats set balance = balance + t.price_rub + manager_fee, updated_at = now() where telegram_id = manager_id;
+    insert into public.user_history (telegram_id, kind, op_type, title, amount, note)
+    values (manager_id, 'operation', 'profit', 'Продажа админского NFT ' || t.collection || ' #' || t.gift_number,
+            t.price_rub, 'Выручка от продажи');
+    if manager_fee > 0 then
+      insert into public.user_history (telegram_id, kind, op_type, title, amount, note)
+      values (manager_id, 'operation', 'profit', 'Комиссия 5% с продажи ' || t.collection || ' #' || t.gift_number,
+              manager_fee, 'Комиссия маркетплейса');
+    end if;
   end if;
 
   delete from public.market_gifts where id = t.id;

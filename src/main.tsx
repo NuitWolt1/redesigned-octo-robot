@@ -380,6 +380,7 @@ function App() {
   const [userCard, setUserCard] = useState<Record<string, string | number> | null>(null);
   const [cardId, setCardId] = useState('');
   const [game, setGame] = useState<'upgrade' | null>(() => new URLSearchParams(window.location.search).get('game') === 'upgrade' ? 'upgrade' : null);
+  const [turboMode, setTurboMode] = useState(false);
   const [up, setUp] = useState({ giftId: null as string | null, targetId: null as string | null, mult: 0, view: 'mine' as 'mine' | 'market', angle: 0, spinning: false, busy: false, msg: '', result: null as UpgradeResult | null });
   const [myGifts, setMyGifts] = useState<MyGift[]>([]);
   const [sell, setSell] = useState<{ id: string; price: string } | null>(null);
@@ -615,7 +616,7 @@ function App() {
         window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.(r.win ? 'success' : 'warning');
         userPost<{ items: MyGift[] }>('/api/mygifts', { action: 'me' }).then(d => setMyGifts(d.items)).catch(() => {});
         void refreshCatalog();
-      }, 4400);
+      }, turboMode ? 1500 : 4400);
     } catch (error) {
       const code = error instanceof Error ? error.message : '';
       const known: Record<string, string> = {
@@ -1059,7 +1060,7 @@ function App() {
         </button>
       </section>}
       {tab === 'games' && game === 'upgrade' && <section className="up-page">
-        <div className="up-head"><button type="button" className="up-back" aria-label={t.back} onClick={() => { setGame(null); closeUpgrade(); }}><ArrowLeft size={18}/></button><h1>Upgrade</h1></div>
+        <div className="up-head"><button type="button" className="up-back" aria-label={t.back} onClick={() => { setGame(null); closeUpgrade(); }}><ArrowLeft size={18}/></button><h1>Upgrade</h1><button type="button" className={`up-turbo${turboMode ? " active" : ""}`} onClick={() => setTurboMode(v => !v)}><Zap size={15}/>{tx("Турбо", "Turbo")} · 1.5s</button></div>
         <div className="up-wheel panel up-arena">
           <div className="up-arena-glow" aria-hidden="true"/>
           <svg viewBox="0 0 200 200" className="up-svg" aria-hidden="true">
@@ -1067,7 +1068,7 @@ function App() {
             <g className="up-ticks">{Array.from({ length: 60 }, (_, i) => <line key={i} x1="100" y1="42" x2="100" y2={i % 5 === 0 ? 52 : 47} transform={`rotate(${i * 6} 100 100)`}/>)}</g>
             <circle className="up-track" cx="100" cy="100" r="78"/>
             <circle className="up-win" stroke="url(#upWinGrad)" cx="100" cy="100" r="78" strokeDasharray={`${(shownChance / 100) * 490.09} 490.09`} transform="rotate(-90 100 100)"/>
-            <g className="up-needle" style={{ transform: `rotate(${up.angle}deg)`, transition: up.spinning ? 'transform 4.2s cubic-bezier(.12,.8,.15,1)' : 'none' }}><polygon points="100,34 91,10 109,10"/></g>
+            <g className="up-needle" style={{ transform: `rotate(${up.angle}deg)`, transition: up.spinning ? `transform ${turboMode ? 1.5 : 4.2}s cubic-bezier(.12,.8,.15,1)` : 'none' }}><polygon points="100,34 91,10 109,10"/></g>
           </svg>
           <div className="up-center"><b>{shownChance ? `${shownChance.toFixed(2)}%` : '—'}</b><small>{tx('шанс', 'chance')}</small>{upMultX > 0 && <span className="up-x">x{upMultX.toFixed(2)}</span>}</div>
         </div>
