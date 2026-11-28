@@ -4,12 +4,13 @@ import { readRequestBody, verifyTelegramInitData } from '../admin.js';
 import { emo } from '../emoji.js';
 import { escapeHtml, notifyAdmins } from '../notify.js';
 import { databaseIsConfigured, databaseRequest } from '../supabase.js';
+import { resolveFloor } from '../getgems.js';
 
 type Gift = { id: string; telegram_id?: string; serial: string; collection: string; gift_number: number; model: string; backdrop: string; symbol: string; image: string; source: string; price_rub: number | string | null; seller_id?: string | null };
 type Game = { id: string; win: boolean; chance: number | string; roll: number | string };
 const UUID = /^[0-9a-f-]{36}$/i;
 const ERRORS: Record<string, [number, string]> = {
-  gift_not_found: [404, 'gift_not_found'], gift_listed: [400, 'gift_listed'], target_not_found: [404, 'target_not_found'], no_floor: [400, 'no_floor'], price_changed: [409, 'price_changed']
+  gift_not_found: [404, 'gift_not_found'], gift_listed: [400, 'gift_listed'], target_not_found: [404, 'target_not_found'], no_floor: [400, 'no_floor'], floor_unavailable: [503, 'floor_unavailable'], price_changed: [409, 'price_changed']
 };
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const brief = (g: Gift) => ({ collection: g.collection, number: g.gift_number, model: g.model, backdrop: g.backdrop, symbol: g.symbol, image: g.image, source: g.source });
@@ -35,10 +36,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const target = (await databaseRequest<Gift[]>('market_gifts', new URLSearchParams({ select: '*', id: `eq.${targetId}`, seller_id: 'is.null', price_rub: 'not.is.null' }), 'GET'))[0];
     if (!target) return res.status(404).json({ error: 'target_not_found' });
 
-    const priced = await databaseRequest<{ collection: string; price_rub: number | string }[]>('market_gifts', new URLSearchParams({ select: 'collection,price_rub', price_rub: 'not.is.null', limit: '5000' }), 'GET');
-    const floors = priced.filter(r => r.collection.toLowerCase() === gift.collection.toLowerCase()).map(r => Number(r.price_rub));
-    if (!floors.length) return res.status(400).json({ error: 'no_floor' });
-    const value = round2(Math.min(...floors));
+    const floor = await resolveFloor(gift.collection);
+    if (!floor.ok) return res.status(floor.error === 'floor_unavailable' ? 503 : 400).json({ error: floor.error });
+    const value = round2(floor.floor.rub);
     const targetPrice = round2(Number(target.price_rub));
     if (!(targetPrice > value)) return res.status(400).json({ error: 'target_too_cheap' });
     let chance = Math.floor((value / targetPrice) * 10000) / 100; // проценты, округление в пользу маркета
@@ -56,7 +56,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       throw error;
     }
     if (win) await notifyAdmins(`${emo('🎁')} <b>Upgrade: выигрыш</b>\n${emo('👤')} <code>${user.id}</code>\nСтавка: ${escapeHtml(gift.collection)} #${gift.gift_number} (${value} ₽)\nПолучил: ${escapeHtml(target.collection)} #${target.gift_number} (${targetPrice} ₽)\nШанс: ${chance}% · выпало ${roll.toFixed(2)}`);
-    return res.status(200).json({ win, roll, chance, value, targetPrice, gameId: game.id, stake: brief(gift), target: brief(target) });
+    return res.status(200).json({ win, roll, chance, value, targetPrice, floorSource: floor.floor.source, gameId: game.id, stake: brief(gift), target: brief(target) });
   } catch (error) {
     console.error('Game API error:', error);
     return res.status(500).json({ error: error instanceof Error ? error.message : 'Unexpected server error.' });
