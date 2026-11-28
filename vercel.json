@@ -1,1 +1,5 @@
-{"rewrites":[{"source":"/(.*)","destination":"/"}]}
+{
+  "rewrites": [
+    { "source": "/api/:fn(admin-check|admin-stats|device|gift-lookup|history|manager|mygifts|profile|rates|stats|withdraw)", "destination": "/api/router?fn=:fn" }
+  ]
+}

@@ -4,12 +4,28 @@ import {
 import {
   Gamepad2, Gift, LockKeyhole, Sparkles, UserRound, Search, ChevronDown, Gem, TrendingUp, Activity, Wallet, ShoppingBag, ArrowUpRight, X, ExternalLink, ShieldCheck, Moon, Sun, ArrowLeft, Plus, Trash2, ImagePlus, CheckCircle2, Upload, UserRoundCheck, Globe2, MessageSquare, Star, CreditCard, Phone, Banknote, RefreshCw, SlidersHorizontal, Share2
 } from 'lucide-react';
-import { CurrencySwitch, RequisitesCard, WithdrawCard, formatMoney, convert, walletPost, type Currency, type Wallet as WalletData } from './wallet';
 import './style.css';
 import './design.css';
 
 type Tab = 'games' | 'market' | 'reviews' | 'gifts' | 'event' | 'profile' | 'admin';
-type Lang = 'EN' | 'RU';
+type Lang = 'EN' | 'RU' | 'ZH' | 'AR';
+const LANG_LIST: [Lang, string][] = [['RU', 'Русский'], ['EN', 'English'], ['ZH', '中文'], ['AR', 'العربية']];
+type Currency = 'RUB' | 'USD' | 'GRAM';
+type WdCur = 'RUB' | 'GRAM' | 'USDT';
+type ProfileData = { currency?: string; language?: string; rubCard?: string; rubCardBank?: string; rubPhone?: string; rubBank?: string; tonWallet?: string };
+type Withdrawal = { id: string; telegramId?: string; method: 'card' | 'sbp' | 'ton'; currency: WdCur; amount: number; amountRub: number; status: 'pending' | 'paid' | 'rejected'; createdAt: number; details?: string; bank?: string | null };
+const BANKS = ['Сбербанк', 'Т-Банк', 'Альфа-Банк', 'ВТБ', 'Райффайзенбанк', 'Газпромбанк', 'Открытие', 'Совкомбанк', 'Россельхозбанк', 'МКБ'];
+function BankSelect({ value, onChange, tx }: { value: string; onChange: (v: string) => void; tx: (ru: string, en: string) => string }) {
+  const [custom, setCustom] = useState(() => !!value && !BANKS.includes(value));
+  useEffect(() => { if (value && !BANKS.includes(value)) setCustom(true); }, [value]);
+  return <>
+    <select value={custom ? '__custom' : value} onChange={e => { if (e.target.value === '__custom') { setCustom(true); if (BANKS.includes(value)) onChange(''); } else { setCustom(false); onChange(e.target.value); } }}>
+      <option value="">—</option>{BANKS.map(b => <option key={b} value={b}>{b}</option>)}<option value="__custom">{tx('Другой банк…', 'Other bank…')}</option>
+    </select>
+    {custom && <input maxLength={40} value={value} onChange={e => onChange(e.target.value)} placeholder={tx('Название банка', 'Bank name')}/>}
+  </>;
+}
+
 type Sort = 'featured' | 'low' | 'high' | 'cheap' | 'expensive';
 type HistoryItem = { id: string; kind: 'purchase' | 'operation'; title: string; link: string | null; opType: 'topup' | 'profit' | null; amount: number; createdAt: number };
 type Theme = 'light' | 'dark';
@@ -150,6 +166,10 @@ const copy = {
   }
 };
 
+const copyAll: Record<Lang, typeof copy.EN> = { ...copy, ZH: { ...copy.EN, ...{"games": "游戏暂不可用", "gamesSub": "可用游戏将显示在这里。", "market": "Telegram 礼物", "marketSub": "Telegram 收藏礼物", "my": "我的礼物", "mySub": "您的礼物、报价和购买记录集中在这里。", "event": "活动暂不可用", "eventSub": "新活动和特别优惠将显示在这里。", "profile": "个人资料", "balance": "余额", "spent": "已花费", "purchases": "购买次数", "language": "语言", "add": "充值", "fundSub": "充值和提现暂不可用。", "search": "搜索礼物", "featured": "推荐", "low": "编号从小到大", "high": "编号从大到小", "listed": "目录中的礼物", "floor": "最小编号", "volume": "收藏系列", "openNumbers": "礼物编号", "openDeals": "礼物系列", "unavailable": "不可用", "retry": "重试", "offers": "报价", "history": "历史", "marketButton": "前往市场", "noPersonalGifts": "您还没有任何礼物。", "noOffers": "您还没有任何报价。", "noHistory": "您的购买记录为空。", "reviews": "评价", "reviewsSub": "Playerok 用户的反馈", "noReviews": "暂无评价", "noReviewsSub": "评价将显示在这里。", "reviewCount": "评价数", "averageRating": "平均评分", "model": "模型", "backdrop": "背景", "symbol": "图案", "collection": "系列", "bot": "打开 Telegram 机器人", "gamesInfo": "此部分目前为空。", "telegramConnect": "请从 Telegram 打开此应用以显示您的资料。", "connect": "打开 Telegram 机器人", "account": "TELEGRAM 账号", "connected": "Telegram 资料已连接", "notConnected": "未找到 Telegram 资料", "premium": "TELEGRAM 会员", "openNft": "在 Telegram 查看", "photo": "Telegram 头像", "notInTelegram": "未从 Telegram 打开", "dark": "深色主题", "light": "浅色主题", "back": "返回", "username": "用户名", "userName": "姓名", "total": "项目"} }, AR: { ...copy.EN, ...{"games": "الألعاب غير متاحة", "gamesSub": "ستظهر الألعاب المتاحة هنا.", "market": "هدايا تيليجرام", "marketSub": "هدايا تيليجرام القابلة للجمع", "my": "هداياي", "mySub": "هداياك وعروضك وسجل مشترياتك في مكان واحد.", "event": "الفعاليات غير متاحة", "eventSub": "ستظهر الفعاليات والعروض الخاصة هنا.", "profile": "الملف الشخصي", "balance": "الرصيد", "spent": "المصروف", "purchases": "المشتريات", "language": "اللغة", "add": "إضافة رصيد", "fundSub": "الإيداع والسحب غير متاحين حالياً.", "search": "ابحث عن الهدايا", "featured": "المميزة", "low": "الرقم الأصغر أولاً", "high": "الرقم الأكبر أولاً", "listed": "الهدايا في الكتالوج", "floor": "أصغر رقم", "volume": "المجموعات", "openNumbers": "أرقام الهدايا", "openDeals": "مجموعات الهدايا", "unavailable": "غير متاح", "retry": "إعادة المحاولة", "offers": "العروض", "history": "السجل", "marketButton": "الانتقال إلى السوق", "noPersonalGifts": "ليس لديك أي هدايا بعد.", "noOffers": "ليس لديك أي عروض بعد.", "noHistory": "سجل مشترياتك فارغ.", "reviews": "التقييمات", "reviewsSub": "آراء مستخدمي Playerok", "noReviews": "لا توجد تقييمات بعد", "noReviewsSub": "ستظهر التقييمات هنا.", "reviewCount": "التقييمات", "averageRating": "متوسط التقييم", "model": "النموذج", "backdrop": "الخلفية", "symbol": "النقش", "collection": "المجموعة", "bot": "فتح بوت تيليجرام", "gamesInfo": "هذا القسم فارغ حالياً.", "telegramConnect": "افتح هذا التطبيق من تيليجرام لعرض ملفك الشخصي.", "connect": "فتح بوت تيليجرام", "account": "حساب تيليجرام", "connected": "تم ربط ملف تيليجرام", "notConnected": "لم يتم العثور على ملف تيليجرام", "premium": "تيليجرام بريميوم", "openNft": "عرض في تيليجرام", "photo": "صورة تيليجرام", "notInTelegram": "لم يُفتح من تيليجرام", "dark": "المظهر الداكن", "light": "المظهر الفاتح", "back": "رجوع", "username": "اسم المستخدم", "userName": "الاسم", "total": "العناصر"} } };
+// Переводы коротких строк интерфейса (ключ — английский текст) для китайского и арабского; без перевода показывается английский.
+const LOC: Record<'ZH' | 'AR', Record<string, string>> = { ZH: {"Other bank…": "其他银行…", "Bank name": "银行名称", "This is your gift": "这是您的礼物", "Purchase is not available yet": "暂时无法购买", "Listed for sale": "已上架出售", "Removed from sale": "已下架", "Details saved": "收款信息已保存", "Save your payout details in the profile first": "请先在个人资料中保存收款信息", "Enter an amount": "请输入金额", "Sales profit": "销售收益", "Top-up via manager": "通过经理充值", "Filters": "筛选", "Reset": "重置", "Price, ₽": "价格，₽", "from": "从", "to": "到", "By price": "按价格", "Cheapest first": "价格从低到高", "Priciest first": "价格从高到低", "Rarity (rarest trait)": "稀有度（按最稀有特征）", "Any": "不限", "For sale only": "仅显示在售", "Share": "分享", "Deposit gifts": "存入礼物", "Send the gift to": "请将礼物发送给", "After a check it will appear here and you can list it for sale.": "审核后礼物会出现在这里，您可以将其上架出售。", "Send a gift": "发送礼物", "For sale": "在售", "List": "上架", "Change price": "修改价格", "List for sale": "上架出售", "Remove": "下架", "Frozen for withdrawal": "提现冻结中", "Currency": "货币", "Payout details": "收款信息", "Shared by the bot and the app. Withdrawals go only to the saved details.": "机器人与应用共用。提现仅发送到已保存的收款信息。", "Bank card · RUB": "银行卡 · RUB", "Card number": "卡号", "Card bank": "银行卡开户行", "SBP · RUB": "SBP · RUB", "Phone number": "手机号", "SBP bank": "SBP 银行", "TON wallet · GRAM / USDT": "TON 钱包 · GRAM / USDT", "Wallet address": "钱包地址", "Save details": "保存收款信息", "Haptics": "震动", "Sounds": "声音", "Purchase history": "购买记录", "No purchases yet.": "暂无购买。", "Transaction history": "交易记录", "Withdrawal": "提现", "Card": "银行卡", "SBP": "SBP", "Pending": "处理中", "Paid": "已支付", "Rejected": "已拒绝", "No transactions yet.": "暂无交易。", "WITHDRAWAL": "提现", "Withdraw funds": "提现", "Processed within 48 hours": "48 小时内处理", "Saved details": "已保存的收款信息", "No details saved": "尚未保存收款信息", "Add details": "添加收款信息", "Amount": "金额", "MAX": "全部", "YOU RECEIVE": "您将收到", "will be frozen": "将冻结", "Withdraw": "提现", "Insufficient balance. ": "余额不足。", "The request was sent to the administrator. The amount is frozen until it is processed (up to 48 hours). Questions: ": "申请已发送给管理员。金额将冻结至处理完成（最长 48 小时）。咨询：", "Withdrawals go only to your saved details: card and SBP in rubles, TON wallet in GRAM or USDT.": "提现仅发送到您保存的收款信息：银行卡和 SBP 使用卢布，TON 钱包使用 GRAM 或 USDT。", "Gift marketplace": "礼物市场", "Connecting": "正在连接", "Loading gifts": "正在加载礼物", "Almost ready": "即将完成", "Welcome to Playerok": "欢迎来到 Playerok", "Choose your language and currency. You can change them later in the profile.": "请选择语言和货币，稍后可在个人资料中更改。", "Language": "语言", "Continue": "继续", "Insufficient balance": "余额不足", "Price": "价格", "your balance": "您的余额", "Top up via the bot or the manager.": "请通过机器人或经理充值。", "Top up via bot": "通过机器人充值", "Contact manager": "联系经理", "en-US": "zh-CN", "Games": "游戏", "Market": "市场", "Reviews": "评价", "My gifts": "我的礼物", "Event": "活动", "Profile": "个人资料"}, AR: {"Other bank…": "بنك آخر…", "Bank name": "اسم البنك", "This is your gift": "هذه هديتك", "Purchase is not available yet": "الشراء غير متاح حالياً", "Listed for sale": "تم العرض للبيع", "Removed from sale": "تم إلغاء العرض", "Details saved": "تم حفظ البيانات", "Save your payout details in the profile first": "احفظ بيانات السحب في الملف الشخصي أولاً", "Enter an amount": "أدخل المبلغ", "Sales profit": "أرباح المبيعات", "Top-up via manager": "إيداع عبر المدير", "Filters": "التصفية", "Reset": "إعادة ضبط", "Price, ₽": "السعر، ₽", "from": "من", "to": "إلى", "By price": "حسب السعر", "Cheapest first": "الأرخص أولاً", "Priciest first": "الأغلى أولاً", "Rarity (rarest trait)": "الندرة (أندر سمة)", "Any": "أي", "For sale only": "المعروض للبيع فقط", "Share": "مشاركة", "Deposit gifts": "إيداع الهدايا", "Send the gift to": "أرسل الهدية إلى", "After a check it will appear here and you can list it for sale.": "بعد التحقق ستظهر هنا ويمكنك عرضها للبيع.", "Send a gift": "إرسال هدية", "For sale": "للبيع", "List": "عرض", "Change price": "تغيير السعر", "List for sale": "عرض للبيع", "Remove": "إزالة", "Frozen for withdrawal": "مجمّد للسحب", "Currency": "العملة", "Payout details": "بيانات السحب", "Shared by the bot and the app. Withdrawals go only to the saved details.": "مشتركة بين البوت والتطبيق. يتم السحب فقط إلى البيانات المحفوظة.", "Bank card · RUB": "بطاقة بنكية · RUB", "Card number": "رقم البطاقة", "Card bank": "بنك البطاقة", "SBP · RUB": "SBP · RUB", "Phone number": "رقم الهاتف", "SBP bank": "بنك SBP", "TON wallet · GRAM / USDT": "محفظة TON · GRAM / USDT", "Wallet address": "عنوان المحفظة", "Save details": "حفظ البيانات", "Haptics": "الاهتزاز", "Sounds": "الأصوات", "Purchase history": "سجل المشتريات", "No purchases yet.": "لا توجد مشتريات بعد.", "Transaction history": "سجل العمليات", "Withdrawal": "سحب", "Card": "بطاقة", "SBP": "SBP", "Pending": "قيد المعالجة", "Paid": "تم الدفع", "Rejected": "مرفوض", "No transactions yet.": "لا توجد عمليات بعد.", "WITHDRAWAL": "السحب", "Withdraw funds": "سحب الأموال", "Processed within 48 hours": "تتم المعالجة خلال 48 ساعة", "Saved details": "البيانات المحفوظة", "No details saved": "لا توجد بيانات محفوظة", "Add details": "إضافة بيانات", "Amount": "المبلغ", "MAX": "الكل", "YOU RECEIVE": "ستستلم", "will be frozen": "سيتم تجميده", "Withdraw": "سحب", "Insufficient balance. ": "الرصيد غير كافٍ. ", "The request was sent to the administrator. The amount is frozen until it is processed (up to 48 hours). Questions: ": "تم إرسال الطلب إلى المسؤول. المبلغ مجمّد حتى المعالجة (حتى 48 ساعة). للاستفسار: ", "Withdrawals go only to your saved details: card and SBP in rubles, TON wallet in GRAM or USDT.": "يتم السحب فقط إلى بياناتك المحفوظة: البطاقة وSBP بالروبل، ومحفظة TON بعملة GRAM أو USDT.", "Gift marketplace": "سوق الهدايا", "Connecting": "جارٍ الاتصال", "Loading gifts": "جارٍ تحميل الهدايا", "Almost ready": "على وشك الانتهاء", "Welcome to Playerok": "مرحباً بك في Playerok", "Choose your language and currency. You can change them later in the profile.": "اختر لغتك وعملتك. يمكنك تغييرهما لاحقاً في الملف الشخصي.", "Language": "اللغة", "Continue": "متابعة", "Insufficient balance": "الرصيد غير كافٍ", "Price": "السعر", "your balance": "رصيدك", "Top up via the bot or the manager.": "اشحن الرصيد عبر البوت أو المدير.", "Top up via bot": "الشحن عبر البوت", "Contact manager": "التواصل مع المدير", "en-US": "ar", "Games": "الألعاب", "Market": "السوق", "Reviews": "التقييمات", "My gifts": "هداياي", "Event": "الفعاليات", "Profile": "الملف الشخصي"} };
+
 function getTelegramUser(): TelegramUser | null {
   const user = window.Telegram?.WebApp?.initDataUnsafe?.user;
   return user && typeof user.id === 'number' ? user : null;
@@ -222,10 +242,9 @@ function App() {
     return (['games', 'market', 'reviews', 'gifts', 'event', 'profile'] as Tab[]).find(id => id === wanted) ?? 'market';
   });
   const [lang, setLang] = useState<Lang>(() => {
-    const fromBot = new URLSearchParams(window.location.search).get('lang')?.toLowerCase();
-    if (fromBot === 'ru' || fromBot === 'en') return fromBot === 'ru' ? 'RU' : 'EN';
-    const tgLang = window.Telegram?.WebApp?.initDataUnsafe?.user?.language_code?.toLowerCase();
-    return tgLang?.startsWith('ru') ? 'RU' : 'EN';
+    const pick = (v?: string | null): Lang | null => { const c = (v || '').toLowerCase().slice(0, 2); return c === 'ru' ? 'RU' : c === 'en' ? 'EN' : c === 'zh' ? 'ZH' : c === 'ar' ? 'AR' : null; };
+    let saved: string | null = null; try { saved = localStorage.getItem('playerok.lang'); } catch { /* ignore */ }
+    return pick(saved) ?? pick(new URLSearchParams(window.location.search).get('lang')) ?? pick(window.Telegram?.WebApp?.initDataUnsafe?.user?.language_code) ?? 'EN';
   });
   const [theme, setTheme] = useState<Theme>(() => {
     const saved = localStorage.getItem(THEME_KEY);
@@ -255,9 +274,15 @@ function App() {
   const [priceEdits, setPriceEdits] = useState<Record<string, string>>({});
   const [buyGift, setBuyGift] = useState<GiftItem | null>(null);
   const [batchReport, setBatchReport] = useState('');
-  const [stats, setStats] = useState({ balance: 0, spent: 0, purchases: 0 });
-  const [wallet, setWallet] = useState<WalletData | null>(null);
-  const refreshWallet = useRef<() => void>(() => {});
+  const [wdMethod, setWdMethod] = useState<'card' | 'sbp' | 'ton'>('card');
+  const [stats, setStats] = useState({ balance: 0, spent: 0, purchases: 0, frozen: 0 });
+  const [navTab, setNavTab] = useState<Tab>(() => tab);
+  const [dir, setDir] = useState<'fwd' | 'back'>('fwd');
+  const [leaving, setLeaving] = useState(false);
+  const [onboarded, setOnboarded] = useState(() => { try { return localStorage.getItem('playerok.onboarded') === '1'; } catch { return false; } });
+  const [profileLoaded, setProfileLoaded] = useState(false);
+  const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
+  const [pendingWd, setPendingWd] = useState<Withdrawal[]>([]);
   const [statsForm, setStatsForm] = useState({ telegramId: '', mode: 'add', balance: '', spent: '', purchases: '' });
   const [manager, setManager] = useState({ username: 'Mananger_Playerok', url: managerUrl });
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -278,12 +303,18 @@ function App() {
   const [sell, setSell] = useState<{ id: string; price: string } | null>(null);
   const [ugForm, setUgForm] = useState({ telegramId: '', links: '' });
   const [ugList, setUgList] = useState<MyGift[]>([]);
+  const [wd, setWd] = useState({ amount: '', cur: 'RUB' as WdCur, result: 'idle' as 'idle' | 'ok' | 'low' | 'err', msg: '', busy: false });
+  const [currency, setCurrency] = useState<Currency>(() => { try { const c = localStorage.getItem('playerok.currency'); return c === 'USD' || c === 'GRAM' ? c : 'RUB'; } catch { return 'RUB'; } });
+  const [rates, setRates] = useState<{ usd: number; gram: number } | null>(null);
+  const [reqForm, setReqForm] = useState({ rubCard: '', rubCardBank: '', rubPhone: '', rubBank: '', tonWallet: '' });
   const [toast, setToast] = useState('');
   const [giftForm, setGiftForm] = useState({
     collection: '', number: '', model: '', modelRarity: '', backdrop: '', backdropRarity: '',
     symbol: '', symbolRarity: '', image: '', source: '', price: ''
   });
-  const t = copy[lang];
+  const t = copyAll[lang];
+  const tx = (ru: string, en: string) => lang === 'RU' ? ru : (lang === 'ZH' || lang === 'AR' ? LOC[lang][en] ?? en : en);
+  useEffect(() => { try { localStorage.setItem('playerok.lang', lang); } catch { /* ignore */ } document.documentElement.lang = lang.toLowerCase(); document.documentElement.dir = lang === 'AR' ? 'rtl' : 'ltr'; }, [lang]);
 
   useEffect(() => {
     const webApp = window.Telegram?.WebApp;
@@ -292,7 +323,6 @@ function App() {
     const user = getTelegramUser();
     if (user) {
       setTelegramUser(user);
-      if (user.language_code?.toLowerCase().startsWith('ru')) setLang('RU');
     }
 
     // Admin status is granted only by the server after validating Telegram's signed initData.
@@ -380,10 +410,13 @@ function App() {
   const activeFilters = (fOnSale ? 1 : 0) + (fMin || fMax ? 1 : 0) + (fRarity ? 1 : 0) + (sort === 'cheap' || sort === 'expensive' ? 1 : 0);
   const resetFilters = () => { setFMin(''); setFMax(''); setFRarity(0); setFOnSale(false); if (sort === 'cheap' || sort === 'expensive') setSort('featured'); };
 
+  const NAV_ORDER: Tab[] = ['games', 'market', 'reviews', 'gifts', 'event', 'profile', 'admin'];
   const go = (next: Tab) => {
     if (next === 'admin' && !isAdmin) { setTab('profile'); showToast(t.adminDenied); return; }
-    setTab(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (leaving) return;
+    if (next === tab) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    setNavTab(next); setDir(NAV_ORDER.indexOf(next) >= NAV_ORDER.indexOf(tab) ? 'fwd' : 'back'); setLeaving(true);
+    window.setTimeout(() => { setTab(next); setLeaving(false); window.scrollTo({ top: 0 }); }, 170);
   };
   const showToast = (message: string) => {
     setToast(message);
@@ -417,7 +450,7 @@ function App() {
     }
     const found = order;
     const withPrice = (serial: string) => `https://t.me/nft/${serial}${priceMap.has(serial) ? ' ' + priceMap.get(serial) : ''}`;
-    if (!found.length) { setBatchReport(lang === 'RU' ? 'Ссылки на подарки не найдены.' : 'No gift links found.'); return; }
+    if (!found.length) { setBatchReport(tx('Ссылки на подарки не найдены.', 'No gift links found.')); return; }
     const chunk = found.slice(0, 25), rest = found.slice(25);
     setBatchBusy(true); setBatchReport('');
     try {
@@ -466,11 +499,11 @@ function App() {
       const result = await adminPost<{ item: GiftItem }>('/api/catalog', { action: 'set_price', id, price: (priceEdits[id] ?? '').trim() });
       setCatalog(old => old.map(g => g.id === id ? { ...g, price: result.item.price ?? null } : g));
       setPriceEdits(old => { const next = { ...old }; delete next[id]; return next; });
-      showToast(lang === 'RU' ? 'Цена сохранена' : 'Price saved');
+      showToast(tx('Цена сохранена', 'Price saved'));
     } catch (error) { showToast(error instanceof Error ? error.message : 'Error'); }
   };
   const shareGift = (g: GiftItem) => {
-    const text = `${g.collection} #${g.number}${g.price != null ? ` — ${fmt(g.price)} ₽` : ''}`;
+    const text = `${g.collection} #${g.number}${g.price != null ? ` — ${money(g.price)}` : ''}`;
     openGift(`https://t.me/share/url?url=${encodeURIComponent(`${botUrl}?start=g_${g.id}`)}&text=${encodeURIComponent(text)}`);
   };
   const findUser = async () => {
@@ -483,9 +516,9 @@ function App() {
   };
   const buyNow = (g: GiftItem) => {
     if (g.price == null) return;
-    if (g.sellerId && telegramUser && String(telegramUser.id) === g.sellerId) { showToast(lang === 'RU' ? 'Это ваш подарок' : 'This is your gift'); return; }
+    if (g.sellerId && telegramUser && String(telegramUser.id) === g.sellerId) { showToast(tx('Это ваш подарок', 'This is your gift')); return; }
     if (stats.balance < g.price) { setBuyGift(g); return; }
-    showToast(lang === 'RU' ? 'Покупка пока недоступна' : 'Purchase is not available yet');
+    showToast(tx('Покупка пока недоступна', 'Purchase is not available yet'));
   };
   const addGift = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -608,13 +641,13 @@ function App() {
   const listMine = async (id: string) => {
     try {
       const r = await userPost<{ item: MyGift }>('/api/mygifts', { action: 'list_item', id, price: sell?.price });
-      setMyGifts(old => old.map(g => g.id === id ? r.item : g)); setSell(null); showToast(lang === 'RU' ? 'Выставлено на продажу' : 'Listed for sale'); void refreshCatalog();
+      setMyGifts(old => old.map(g => g.id === id ? r.item : g)); setSell(null); showToast(tx('Выставлено на продажу', 'Listed for sale')); void refreshCatalog();
     } catch (error) { showToast(error instanceof Error ? error.message : 'Error'); }
   };
   const unlistMine = async (id: string) => {
     try {
       const r = await userPost<{ item: MyGift }>('/api/mygifts', { action: 'unlist', id });
-      setMyGifts(old => old.map(g => g.id === id ? r.item : g)); showToast(lang === 'RU' ? 'Снято с продажи' : 'Removed from sale'); void refreshCatalog();
+      setMyGifts(old => old.map(g => g.id === id ? r.item : g)); showToast(tx('Снято с продажи', 'Removed from sale')); void refreshCatalog();
     } catch (error) { showToast(error instanceof Error ? error.message : 'Error'); }
   };
   const addUserGifts = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -623,7 +656,7 @@ function App() {
     const links = [...new Set((ugForm.links.match(/(?:https?:\/\/)?t\.me\/nft\/([A-Za-z0-9_-]+-\d+)/gi) || []).map(l => l.split('/nft/')[1]))];
     try {
       const r = await adminPost<{ added: string[]; failed: { serial: string; error: string }[] }>('/api/mygifts', { action: 'add', telegramId: ugForm.telegramId, links });
-      showToast(`${lang === 'RU' ? 'Зачислено' : 'Credited'}: ${r.added.length}${r.failed.length ? ` · ${lang === 'RU' ? 'ошибок' : 'errors'}: ${r.failed.length}` : ''}`);
+      showToast(`${tx('Зачислено', 'Credited')}: ${r.added.length}${r.failed.length ? ` · ${tx('ошибок', 'errors')}: ${r.failed.length}` : ''}`);
       if (r.failed.length) setUgForm(old => ({ ...old, links: r.failed.map(f => `https://t.me/nft/${f.serial}`).join('\n') })); else setUgForm(old => ({ ...old, links: '' }));
       const l = await adminPost<{ items: MyGift[] }>('/api/mygifts', { action: 'admin_list', telegramId: ugForm.telegramId }); setUgList(l.items);
     } catch (error) { showToast(error instanceof Error ? error.message : 'Error'); }
@@ -659,6 +692,87 @@ function App() {
     if (tab !== 'admin' || !isAdmin) return;
     adminPost<Record<string, number>>('/api/admin-stats', { action: 'summary' }).then(setSummary).catch(() => {});
   }, [tab, isAdmin]);
+  // Курсы валют (GRAM = Toncoin; USDT приравнивается к USD), валюта, язык и реквизиты, общие с ботом.
+  const applyProfile = (p: ProfileData) => setReqForm({ rubCard: p.rubCard || '', rubCardBank: p.rubCardBank || '', rubPhone: p.rubPhone || '', rubBank: p.rubBank || '', tonWallet: p.tonWallet || '' });
+  useEffect(() => {
+    let active = true;
+    const loadRates = () => fetch('/api/rates').then(r => r.ok ? r.json() : null).then(d => { if (active && d?.usd > 0 && d?.gram > 0) setRates({ usd: d.usd, gram: d.gram }); }).catch(() => {});
+    void loadRates();
+    const timer = window.setInterval(loadRates, 300000);
+    if (window.Telegram?.WebApp?.initData) {
+      userPost<ProfileData>('/api/profile', { action: 'me' }).then(p => {
+        if (!active) return;
+        if (p.currency === 'USD' || p.currency === 'GRAM' || p.currency === 'RUB') setCurrency(p.currency);
+        if (p.language === 'RU' || p.language === 'EN' || p.language === 'ZH' || p.language === 'AR') { setLang(p.language); try { localStorage.setItem('playerok.onboarded', '1'); } catch { /* ignore */ } setOnboarded(true); }
+        applyProfile(p); setProfileLoaded(true);
+      }).catch(() => { if (active) setProfileLoaded(true); });
+    } else setProfileLoaded(true);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [telegramUser?.id]);
+  const rateOf = (c: Currency) => c === 'USD' ? rates?.usd : c === 'GRAM' ? rates?.gram : 1;
+  const fmtCur = (amount: number, c: Currency) => {
+    const locale = tx('ru-RU', 'en-US');
+    if (c === 'USD') return `$${new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)}`;
+    if (c === 'GRAM') return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(amount)} GRAM`;
+    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(amount)} ₽`;
+  };
+  const fmtWd = (amount: number, c: WdCur) => c === 'USDT' ? `${new Intl.NumberFormat(tx('ru-RU', 'en-US'), { maximumFractionDigits: 2 }).format(amount)} USDT` : fmtCur(amount, c);
+  // Все суммы хранятся в рублях; показываем в выбранной валюте по курсу.
+  const money = (rub: number) => { const r = rateOf(currency); return currency === 'RUB' || !r ? fmtCur(rub, 'RUB') : fmtCur(rub / r, currency); };
+  const changeCurrency = (c: Currency) => {
+    setCurrency(c);
+    try { localStorage.setItem('playerok.currency', c); } catch { /* ignore */ }
+    if (window.Telegram?.WebApp?.initData) userPost('/api/profile', { action: 'save', currency: c }).catch(() => {});
+  };
+  const chooseLang = (l: Lang) => {
+    setLang(l);
+    if (window.Telegram?.WebApp?.initData) userPost('/api/profile', { action: 'save', language: l }).catch(() => {});
+  };
+  const finishOnboarding = () => {
+    try { localStorage.setItem('playerok.onboarded', '1'); } catch { /* ignore */ }
+    setOnboarded(true);
+    if (window.Telegram?.WebApp?.initData) userPost('/api/profile', { action: 'save', language: lang, currency }).catch(() => {});
+  };
+  const saveReq = async () => {
+    try {
+      const p = await userPost<ProfileData>('/api/profile', { action: 'save', ...reqForm, rubType: reqForm.rubCard ? 'card' : reqForm.rubPhone ? 'phone' : '' });
+      applyProfile(p); showToast(tx('Реквизиты сохранены', 'Details saved'));
+    } catch (error) { showToast(error instanceof Error ? error.message : 'Error'); }
+  };
+  useEffect(() => { setWd(o => ({ ...o, cur: wdMethod === 'ton' ? (o.cur === 'USDT' ? 'USDT' : 'GRAM') : 'RUB', result: 'idle' })); }, [wdMethod]);
+  useEffect(() => { setNavTab(tab); }, [tab]);
+  const savedFor = (m: 'card' | 'sbp' | 'ton') => m === 'card' ? { value: reqForm.rubCard, bank: reqForm.rubCardBank } : m === 'sbp' ? { value: reqForm.rubPhone, bank: reqForm.rubBank } : { value: reqForm.tonWallet, bank: '' };
+  const maskReq = (m: 'card' | 'sbp' | 'ton', v: string) => m === 'card' ? `•••• ${v.replace(/\D/g, '').slice(-4)}` : m === 'ton' && v.length > 14 ? `${v.slice(0, 6)}…${v.slice(-6)}` : v;
+  const wdRub = (amount: number, c: WdCur) => c === 'RUB' ? amount : rates ? amount * (c === 'GRAM' ? rates.gram : rates.usd) : NaN;
+  // Вывод идёт строго на сохранённые реквизиты: сервер берёт их из профиля, заявка уходит админу, сумма замораживается.
+  const submitWithdraw = async () => {
+    const saved = savedFor(wdMethod);
+    if (!saved.value || (wdMethod !== 'ton' && !saved.bank)) { setWd(o => ({ ...o, result: 'err', msg: tx('Сначала сохраните реквизиты в профиле', 'Save your payout details in the profile first') })); return; }
+    const amount = Number(wd.amount.replace(',', '.'));
+    if (!(amount > 0)) { showToast(tx('Введите сумму', 'Enter an amount')); return; }
+    setWd(o => ({ ...o, busy: true, result: 'idle' }));
+    try {
+      const r = await userPost<{ item: Withdrawal; balance: number; frozen: number }>('/api/withdraw', { action: 'create', method: wdMethod, currency: wd.cur, amount });
+      setStats(o => ({ ...o, balance: r.balance, frozen: r.frozen })); setWithdrawals(old => [r.item, ...old]);
+      setWd(o => ({ ...o, amount: '', result: 'ok', busy: false }));
+    } catch (error) {
+      const m = error instanceof Error ? error.message : '';
+      setWd(o => ({ ...o, busy: false, result: m === 'insufficient_funds' ? 'low' : 'err', msg: m === 'no_details' ? (tx('Сначала сохраните реквизиты в профиле', 'Save your payout details in the profile first')) : m }));
+    }
+  };
+  const loadPending = () => adminPost<{ items: Withdrawal[] }>('/api/withdraw', { action: 'pending' }).then(d => setPendingWd(d.items)).catch(() => {});
+  const resolveWd = async (id: string, status: 'paid' | 'rejected') => {
+    try { await adminPost('/api/withdraw', { action: 'resolve', id, status }); setPendingWd(old => old.filter(w => w.id !== id)); showToast(status === 'paid' ? (tx('Отмечено как выплачено', 'Marked as paid')) : (tx('Заявка отклонена, деньги возвращены', 'Rejected, funds returned'))); }
+    catch (error) { showToast(error instanceof Error ? error.message : 'Error'); }
+  };
+  useEffect(() => { if (tab === 'admin' && isAdmin) void loadPending(); }, [tab, isAdmin]);
+  useEffect(() => {
+    if (!window.Telegram?.WebApp?.initData) return;
+    let active = true;
+    const load = () => userPost<{ items: Withdrawal[] }>('/api/withdraw', { action: 'me' }).then(d => { if (active) setWithdrawals(d.items); }).catch(() => {});
+    void load(); const timer = window.setInterval(load, 20000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [telegramUser?.id]);
   // История покупок/операций и актуальный юзернейм менеджера.
   useEffect(() => {
     let active = true;
@@ -674,22 +788,15 @@ function App() {
     const id = window.setTimeout(() => setSplashGone(true), 600);
     return () => window.clearTimeout(id);
   }, [splashVisible]);
-  const dt = (ms: number) => new Date(ms).toLocaleString(lang === 'RU' ? 'ru-RU' : 'en-US', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
-  const opLabel = (type: string | null) => type === 'profit' ? (lang === 'RU' ? 'Прибыль с продаж' : 'Sales profit') : (lang === 'RU' ? 'Пополнение через менеджера' : 'Top-up via manager');
-  const fmt = (n: number) => new Intl.NumberFormat(lang === 'RU' ? 'ru-RU' : 'en-US', { maximumFractionDigits: 2 }).format(n);
-  const currency: Currency = wallet?.currency ?? 'RUB';
-  const money = (rub: number) => formatMoney(rub, currency, wallet?.rates, lang);
-  const changeCurrency = (c: Currency) => {
-    setWallet(w => w ? { ...w, currency: c } : w);
-    walletPost('set_currency', { currency: c }).catch(e => { showToast(e instanceof Error ? e.message : 'Error'); refreshWallet.current(); });
-  };
+  const dt = (ms: number) => new Date(ms).toLocaleString(tx('ru-RU', 'en-US'), { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const opLabel = (type: string | null) => type === 'profit' ? (tx('Прибыль с продаж', 'Sales profit')) : (tx('Пополнение через менеджера', 'Top-up via manager'));
+  const fmt = (n: number) => new Intl.NumberFormat(tx('ru-RU', 'en-US'), { maximumFractionDigits: 2 }).format(n);
   useEffect(() => {
     const initData = window.Telegram?.WebApp?.initData;
     if (!initData) return;
     let active = true;
-    const load = () => walletPost<WalletData>('get')
-      .then(d => { if (active && d) { setWallet(d); setStats({ balance: Number(d.stats.balance) || 0, spent: Number(d.stats.spent) || 0, purchases: Number(d.stats.purchases) || 0 }); } }).catch(() => {});
-    refreshWallet.current = () => { void load(); };
+    const load = () => fetch('/api/stats', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'me', initData }) })
+      .then(r => r.ok ? r.json() : null).then(d => { if (active && d) setStats({ balance: Number(d.balance) || 0, spent: Number(d.spent) || 0, purchases: Number(d.purchases) || 0, frozen: Number(d.frozen) || 0 }); }).catch(() => {});
     void load();
     const timer = window.setInterval(load, 20000);
     window.addEventListener('focus', load);
@@ -762,14 +869,13 @@ function App() {
         <div className="lang-wrap">
           <button className="lang-button" onClick={() => setLangOpen(!langOpen)}>{lang}<ChevronDown size={15}/></button>
           {langOpen && <div className="lang-menu">
-            <button onClick={() => { setLang('EN'); setLangOpen(false); }}>English</button>
-            <button onClick={() => { setLang('RU'); setLangOpen(false); }}>Русский</button>
+            {LANG_LIST.map(([c, n]) => <button key={c} onClick={() => { chooseLang(c); setLangOpen(false); }}>{n}</button>)}
           </div>}
         </div>
       </div>
     </header>
 
-    <main className="main-content">
+    <main key={tab} className={`main-content ${dir}${leaving ? ' leaving' : ''}`}>
       {tab === 'games' && <section className="empty-hero panel">
         <div className="hero-icon"><Gamepad2 size={29}/></div>
         <span className="section-kicker">PLAYEROK</span>
@@ -802,12 +908,12 @@ function App() {
         <section className="catalog panel" id="catalog">
           <div className="catalog-title"><div><span className="eyebrow">COLLECTIBLES</span><h2>{lang === 'EN' ? 'Featured gifts' : 'Популярные подарки'}</h2></div><span className="count-pill">{filtered.length} {t.total}</span></div>
           <div className="searchbox"><Search size={18}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder={t.search}/>{query && <button onClick={() => setQuery('')} aria-label="Clear search"><X size={16}/></button>}</div>
-          <div className="filter-bar"><button type="button" className={filtersOpen ? 'filter-toggle on' : 'filter-toggle'} onClick={() => setFiltersOpen(o => !o)}><SlidersHorizontal size={16}/>{lang === 'RU' ? 'Фильтры' : 'Filters'}{activeFilters > 0 && <b>{activeFilters}</b>}</button>{activeFilters > 0 && <button type="button" className="filter-reset" onClick={resetFilters}>{lang === 'RU' ? 'Сбросить' : 'Reset'}</button>}</div>
+          <div className="filter-bar"><button type="button" className={filtersOpen ? 'filter-toggle on' : 'filter-toggle'} onClick={() => setFiltersOpen(o => !o)}><SlidersHorizontal size={16}/>{tx('Фильтры', 'Filters')}{activeFilters > 0 && <b>{activeFilters}</b>}</button>{activeFilters > 0 && <button type="button" className="filter-reset" onClick={resetFilters}>{tx('Сбросить', 'Reset')}</button>}</div>
           {filtersOpen && <div className="filter-panel">
-            <div className="f-group"><small>{lang === 'RU' ? 'Цена, ₽' : 'Price, ₽'}</small><div className="f-row"><input type="number" inputMode="decimal" min="0" placeholder={lang === 'RU' ? 'от' : 'from'} value={fMin} onChange={e => setFMin(e.target.value)}/><input type="number" inputMode="decimal" min="0" placeholder={lang === 'RU' ? 'до' : 'to'} value={fMax} onChange={e => setFMax(e.target.value)}/></div></div>
-            <div className="f-group"><small>{lang === 'RU' ? 'По цене' : 'By price'}</small><div className="chips"><button type="button" className={sort === 'cheap' ? 'on' : ''} onClick={() => setSort(sort === 'cheap' ? 'featured' : 'cheap')}>{lang === 'RU' ? 'Сначала дешёвые' : 'Cheapest first'}</button><button type="button" className={sort === 'expensive' ? 'on' : ''} onClick={() => setSort(sort === 'expensive' ? 'featured' : 'expensive')}>{lang === 'RU' ? 'Сначала дорогие' : 'Priciest first'}</button></div></div>
-            <div className="f-group"><small>{lang === 'RU' ? 'Редкость (по самому редкому признаку)' : 'Rarity (rarest trait)'}</small><div className="chips">{[0, 1, 3, 10].map(v => <button type="button" key={v} className={fRarity === v ? 'on' : ''} onClick={() => setFRarity(v)}>{v === 0 ? (lang === 'RU' ? 'Любая' : 'Any') : `≤ ${v}%`}</button>)}</div></div>
-            <div className="chips"><button type="button" className={fOnSale ? 'on' : ''} onClick={() => setFOnSale(v => !v)}>{lang === 'RU' ? 'Только в продаже' : 'For sale only'}</button></div>
+            <div className="f-group"><small>{tx('Цена, ₽', 'Price, ₽')}</small><div className="f-row"><input type="number" inputMode="decimal" min="0" placeholder={tx('от', 'from')} value={fMin} onChange={e => setFMin(e.target.value)}/><input type="number" inputMode="decimal" min="0" placeholder={tx('до', 'to')} value={fMax} onChange={e => setFMax(e.target.value)}/></div></div>
+            <div className="f-group"><small>{tx('По цене', 'By price')}</small><div className="chips"><button type="button" className={sort === 'cheap' ? 'on' : ''} onClick={() => setSort(sort === 'cheap' ? 'featured' : 'cheap')}>{tx('Сначала дешёвые', 'Cheapest first')}</button><button type="button" className={sort === 'expensive' ? 'on' : ''} onClick={() => setSort(sort === 'expensive' ? 'featured' : 'expensive')}>{tx('Сначала дорогие', 'Priciest first')}</button></div></div>
+            <div className="f-group"><small>{tx('Редкость (по самому редкому признаку)', 'Rarity (rarest trait)')}</small><div className="chips">{[0, 1, 3, 10].map(v => <button type="button" key={v} className={fRarity === v ? 'on' : ''} onClick={() => setFRarity(v)}>{v === 0 ? (tx('Любая', 'Any')) : `≤ ${v}%`}</button>)}</div></div>
+            <div className="chips"><button type="button" className={fOnSale ? 'on' : ''} onClick={() => setFOnSale(v => !v)}>{tx('Только в продаже', 'For sale only')}</button></div>
           </div>}
           <div className="sort-tabs">
             <button className={sort === 'featured' ? 'active' : ''} onClick={() => setSort('featured')}>{t.featured}</button>
@@ -826,7 +932,7 @@ function App() {
                   <div className="attribute"><small>{t.backdrop}</small><b><i className={`backdrop-dot ${g.backdrop.toLowerCase().replace(/ /g, '-')}`}/>{g.backdrop}</b><em>{g.backdropRarity}</em></div>
                   <div className="attribute"><small>{t.symbol}</small><b>{g.symbol}</b><em>{g.symbolRarity}</em></div>
                 </div>
-                <div className="gift-card-bottom"><a href={g.source} target="_blank" rel="noreferrer" onClick={e => { e.preventDefault(); e.stopPropagation(); openGift(g.source); }}>{t.openNft} <ExternalLink size={12}/></a><div className="gift-card-actions">{g.price != null ? <button type="button" className="buy-btn" onClick={e => { e.stopPropagation(); buyNow(g); }}><ShoppingBag size={14}/>{money(g.price)}</button> : <span className="unavailable"><ShoppingBag size={14}/>{t.unavailable}</span>}<button type="button" className="share-btn" aria-label={lang === 'RU' ? 'Поделиться' : 'Share'} title={lang === 'RU' ? 'Поделиться' : 'Share'} onClick={e => { e.stopPropagation(); shareGift(g); }}><Share2 size={15}/></button></div></div>
+                <div className="gift-card-bottom"><a href={g.source} target="_blank" rel="noreferrer" onClick={e => { e.preventDefault(); e.stopPropagation(); openGift(g.source); }}>{t.openNft} <ExternalLink size={12}/></a><div className="gift-card-actions">{g.price != null ? <button type="button" className="buy-btn" onClick={e => { e.stopPropagation(); buyNow(g); }}><ShoppingBag size={14}/>{money(g.price)}</button> : <span className="unavailable"><ShoppingBag size={14}/>{t.unavailable}</span>}<button type="button" className="share-btn" aria-label={tx('Поделиться', 'Share')} title={tx('Поделиться', 'Share')} onClick={e => { e.stopPropagation(); shareGift(g); }}><Share2 size={15}/></button></div></div>
               </div>
             </article>)}
           </div>
@@ -844,14 +950,14 @@ function App() {
         {sub === 'gifts' ? <>
           <div className="deposit panel">
             <div className="deposit-ico"><Gift size={20}/></div>
-            <div><b>{lang === 'RU' ? 'Пополнить подарки' : 'Deposit gifts'}</b><p>{lang === 'RU' ? `Отправьте подарок на @${manager.username}. После проверки он появится здесь, и вы сможете выставить его на продажу.` : `Send the gift to @${manager.username}. After a check it will appear here and you can list it for sale.`}</p></div>
-            <a className="primary-btn" href={manager.url} target="_blank" rel="noreferrer"><UserRound size={16}/>{lang === 'RU' ? 'Отправить подарок' : 'Send a gift'} @{manager.username}</a>
+            <div><b>{tx('Пополнить подарки', 'Deposit gifts')}</b><p>{tx('Отправьте подарок на', 'Send the gift to')} @{manager.username}. {tx('После проверки он появится здесь, и вы сможете выставить его на продажу.', 'After a check it will appear here and you can list it for sale.')}</p></div>
+            <a className="primary-btn" href={manager.url} target="_blank" rel="noreferrer"><UserRound size={16}/>{tx('Отправить подарок', 'Send a gift')} @{manager.username}</a>
           </div>
           {myGifts.length === 0 ? <div className="personal-empty panel"><div className="personal-empty-icon"><Gift size={23}/></div><h3>{t.noPersonalGifts}</h3></div> : <div className="mg-grid">{myGifts.map(g => <article className="mg-card" key={g.id}>
-            <button type="button" className="mg-art" onClick={() => openGift(g.source)}><img src={g.image} alt={`${g.collection} #${g.number}`} loading="lazy"/>{g.price != null && <span className="mg-badge">{lang === 'RU' ? 'В продаже' : 'For sale'} · {money(g.price)}</span>}</button>
+            <button type="button" className="mg-art" onClick={() => openGift(g.source)}><img src={g.image} alt={`${g.collection} #${g.number}`} loading="lazy"/>{g.price != null && <span className="mg-badge">{tx('В продаже', 'For sale')} · {money(g.price)}</span>}</button>
             <div className="mg-info"><b>{g.collection} #{g.number}</b><small>{g.model} · {g.backdrop}</small></div>
-            {sell?.id === g.id ? <div className="mg-sell"><input type="number" inputMode="decimal" min="0" autoFocus value={sell.price} onChange={e => setSell({ id: g.id, price: e.target.value })} placeholder={lang === 'RU' ? 'Цена, ₽' : 'Price, ₽'}/><button type="button" className="buy-btn" onClick={() => listMine(g.id)}>{lang === 'RU' ? 'Выставить' : 'List'}</button><button type="button" className="mg-x" aria-label="Cancel" onClick={() => setSell(null)}><X size={15}/></button></div>
-              : <div className="mg-actions"><button type="button" className="buy-btn" onClick={() => setSell({ id: g.id, price: g.price != null ? String(g.price) : '' })}>{g.price != null ? (lang === 'RU' ? 'Изменить цену' : 'Change price') : (lang === 'RU' ? 'Выставить на продажу' : 'List for sale')}</button>{g.price != null && <button type="button" className="mg-ghost" onClick={() => unlistMine(g.id)}>{lang === 'RU' ? 'Снять' : 'Remove'}</button>}</div>}
+            {sell?.id === g.id ? <div className="mg-sell"><input type="number" inputMode="decimal" min="0" autoFocus value={sell.price} onChange={e => setSell({ id: g.id, price: e.target.value })} placeholder={tx('Цена, ₽', 'Price, ₽')}/><button type="button" className="buy-btn" onClick={() => listMine(g.id)}>{tx('Выставить', 'List')}</button><button type="button" className="mg-x" aria-label="Cancel" onClick={() => setSell(null)}><X size={15}/></button></div>
+              : <div className="mg-actions"><button type="button" className="buy-btn" onClick={() => setSell({ id: g.id, price: g.price != null ? String(g.price) : '' })}>{g.price != null ? (tx('Изменить цену', 'Change price')) : (tx('Выставить на продажу', 'List for sale'))}</button>{g.price != null && <button type="button" className="mg-ghost" onClick={() => unlistMine(g.id)}>{tx('Снять', 'Remove')}</button>}</div>}
           </article>)}</div>}
         </> : <div className="personal-empty panel">
           <div className="personal-empty-icon"><Gift size={23}/></div>
@@ -867,7 +973,7 @@ function App() {
         </div>
         {databaseError && <div className="admin-notice"><Globe2 size={17}/><span>{t.databaseUnavailable}</span></div>}
         {reviews.length ? <div className="reviews-list">{reviews.map(review => <article className="review-card panel" key={review.id}>
-          <div className="review-card-head"><div className="review-avatar">{review.username.trim().slice(0,1).toUpperCase()}</div><div className="review-author"><b>{review.username}</b><small>{new Date(review.createdAt).toLocaleDateString(lang === 'RU' ? 'ru-RU' : 'en-US')}</small></div><div className="review-card-stars" aria-label={`${review.rating} / 5`}>{[1,2,3,4,5].map(star => <Star key={star} size={14} fill={star <= review.rating ? 'currentColor' : 'none'}/>)}</div></div>
+          <div className="review-card-head"><div className="review-avatar">{review.username.trim().slice(0,1).toUpperCase()}</div><div className="review-author"><b>{review.username}</b><small>{new Date(review.createdAt).toLocaleDateString(tx('ru-RU', 'en-US'))}</small></div><div className="review-card-stars" aria-label={`${review.rating} / 5`}>{[1,2,3,4,5].map(star => <Star key={star} size={14} fill={star <= review.rating ? 'currentColor' : 'none'}/>)}</div></div>
           <p>{review.text}</p>
         </article>)}</div> : <div className="reviews-empty panel"><div className="reviews-empty-icon"><MessageSquare size={24}/></div><h3>{t.noReviews}</h3><p>{t.noReviewsSub}</p></div>}
       </section>}
@@ -885,23 +991,59 @@ function App() {
               <div className="user-data"><h2>{fullName || telegramUser.username || `ID ${telegramUser.id}`}</h2><b>{telegramUser.username ? `@${telegramUser.username}` : (lang === 'EN' ? 'Username not set' : 'Имя пользователя не задано')}</b><small>TELEGRAM ID&nbsp; {telegramUser.id}</small></div>
             </div>
             <div className="profile-stats">
-              <div><small>{t.balance}</small><b>{money(stats.balance)}</b>{currency !== 'RUB' && convert(stats.balance, currency, wallet?.rates) !== null && <small className="rub-eq">≈ {fmt(stats.balance)} ₽</small>}</div><div><small>{t.spent}</small><b>{money(stats.spent)}</b></div>
+              <div><small>{t.balance}</small><b>{money(stats.balance)}</b></div><div><small>{t.spent}</small><b>{money(stats.spent)}</b></div>
               <div><small>{t.purchases}</small><b>{fmt(stats.purchases)}</b></div>
-              <div className="language-stat"><small>{t.language}</small><button onClick={() => setLang(lang === 'EN' ? 'RU' : 'EN')}>{lang}<ChevronDown size={15}/></button></div>
+              <div className="language-stat"><small>{t.language}</small><button onClick={() => chooseLang(LANG_LIST[(LANG_LIST.findIndex(([c]) => c === lang) + 1) % LANG_LIST.length][0])}>{lang}<ChevronDown size={15}/></button></div>
             </div>
-            <CurrencySwitch value={currency} rates={wallet?.rates} lang={lang} onChange={changeCurrency}/>
             {telegramUser.is_premium && <div className="premium-chip"><Gem size={14}/>{t.premium}</div>}
           </> : <div className="telegram-connect">
             <div className="connect-icon"><UserRoundCheck size={26}/></div><h3>{t.notConnected}</h3><p>{t.telegramConnect}</p><a className="primary-btn connect-button" href={botUrl} target="_blank" rel="noreferrer">{t.connect} <ExternalLink size={14}/></a>
           </div>}
-          <div className="fx-card">
-            <label className="fx-row"><span>{lang === 'RU' ? 'Вибрация' : 'Haptics'}</span><input type="checkbox" checked={fx.haptics} onChange={e => setFx(o => ({ ...o, haptics: e.target.checked }))}/><i/></label>
-            <label className="fx-row"><span>{lang === 'RU' ? 'Звуки' : 'Sounds'}</span><input type="checkbox" checked={fx.sounds} onChange={e => setFx(o => ({ ...o, sounds: e.target.checked }))}/><i/></label>
+          {stats.frozen > 0 && <p className="cur-rate frozen">❄ {tx('Заморожено на выводе', 'Frozen for withdrawal')}: {money(stats.frozen)}</p>}
+          <div className="cur-card"><small>{tx('Валюта', 'Currency')}</small><div className="chips">{(['RUB', 'USD', 'GRAM'] as Currency[]).map(c => <button key={c} type="button" className={currency === c ? 'on' : ''} onClick={() => changeCurrency(c)}>{c === 'RUB' ? '₽ RUB' : c === 'USD' ? '$ USD' : 'GRAM'}</button>)}</div>{rates && <p className="cur-rate">1 USD = {fmt(rates.usd)} ₽ · 1 GRAM = {fmt(rates.gram)} ₽</p>}</div>
+          <div className="req-card">
+            <h3>{tx('Реквизиты', 'Payout details')}</h3>
+            <p className="cur-rate">{tx('Общие для бота и сайта. Вывод идёт только на сохранённые реквизиты.', 'Shared by the bot and the app. Withdrawals go only to the saved details.')}</p>
+            <div className="req-group"><b>{tx('Банковская карта · RUB', 'Bank card · RUB')}</b>
+              <label>{tx('Номер карты', 'Card number')}<input inputMode="numeric" value={reqForm.rubCard} onChange={e => setReqForm(o => ({ ...o, rubCard: e.target.value }))} placeholder="2200 0000 0000 0000"/></label>
+              <label>{tx('Банк карты', 'Card bank')}<BankSelect value={reqForm.rubCardBank} onChange={v => setReqForm(o => ({ ...o, rubCardBank: v }))} tx={tx}/></label></div>
+            <div className="req-group"><b>{tx('СБП · RUB', 'SBP · RUB')}</b>
+              <label>{tx('Номер телефона', 'Phone number')}<input inputMode="tel" value={reqForm.rubPhone} onChange={e => setReqForm(o => ({ ...o, rubPhone: e.target.value }))} placeholder="+7 900 000-00-00"/></label>
+              <label>{tx('Банк для СБП', 'SBP bank')}<BankSelect value={reqForm.rubBank} onChange={v => setReqForm(o => ({ ...o, rubBank: v }))} tx={tx}/></label></div>
+            <div className="req-group"><b>{tx('TON-кошелёк · GRAM / USDT', 'TON wallet · GRAM / USDT')}</b>
+              <label>{tx('Адрес кошелька', 'Wallet address')}<input value={reqForm.tonWallet} onChange={e => setReqForm(o => ({ ...o, tonWallet: e.target.value.trim() }))} placeholder="UQ…"/></label></div>
+            <button type="button" className="primary-btn" onClick={() => saveReq()}>{tx('Сохранить реквизиты', 'Save details')}</button>
           </div>
-          <div className="hist"><h3>{lang === 'RU' ? 'История покупок' : 'Purchase history'}</h3>{history.some(h => h.kind === 'purchase') ? <ul className="hist-list">{history.filter(h => h.kind === 'purchase').map(h => <li key={h.id}><button type="button" className="hist-row" onClick={() => h.link && openGift(h.link)}><span className="hist-ico"><Gift size={16}/></span><span className="hist-main"><b>{h.title}</b><small>{dt(h.createdAt)}</small></span><span className="hist-amt">{money(h.amount)}</span></button></li>)}</ul> : <p>{lang === 'RU' ? 'Покупок пока нет.' : 'No purchases yet.'}</p>}</div>
-          <div className="hist"><h3>{lang === 'RU' ? 'История операций' : 'Transaction history'}</h3>{history.some(h => h.kind === 'operation') ? <ul className="hist-list">{history.filter(h => h.kind === 'operation').map(h => <li key={h.id}><div className="hist-row"><span className={h.opType === 'profit' ? 'hist-ico profit' : 'hist-ico'}>{h.opType === 'profit' ? <TrendingUp size={16}/> : <Wallet size={16}/>}</span><span className="hist-main"><b>{opLabel(h.opType)}</b><small>{dt(h.createdAt)}</small></span><span className="hist-amt plus">+{money(h.amount)}</span></div></li>)}</ul> : <p>{lang === 'RU' ? 'Операций пока нет.' : 'No transactions yet.'}</p>}</div>
-          <WithdrawCard wallet={wallet} lang={lang} manager={manager} toast={showToast} onDone={() => refreshWallet.current()}/>
-          <RequisitesCard wallet={wallet} lang={lang} toast={showToast} onSaved={r => setWallet(w => w ? { ...w, requisites: r } : w)}/>
+          <div className="fx-card">
+            <label className="fx-row"><span>{tx('Вибрация', 'Haptics')}</span><input type="checkbox" checked={fx.haptics} onChange={e => setFx(o => ({ ...o, haptics: e.target.checked }))}/><i/></label>
+            <label className="fx-row"><span>{tx('Звуки', 'Sounds')}</span><input type="checkbox" checked={fx.sounds} onChange={e => setFx(o => ({ ...o, sounds: e.target.checked }))}/><i/></label>
+          </div>
+          <div className="hist"><h3>{tx('История покупок', 'Purchase history')}</h3>{history.some(h => h.kind === 'purchase') ? <ul className="hist-list">{history.filter(h => h.kind === 'purchase').map(h => <li key={h.id}><button type="button" className="hist-row" onClick={() => h.link && openGift(h.link)}><span className="hist-ico"><Gift size={16}/></span><span className="hist-main"><b>{h.title}</b><small>{dt(h.createdAt)}</small></span><span className="hist-amt">{money(h.amount)}</span></button></li>)}</ul> : <p>{tx('Покупок пока нет.', 'No purchases yet.')}</p>}</div>
+          <div className="hist"><h3>{tx('История операций', 'Transaction history')}</h3>{(() => {
+            const rows = [
+              ...history.filter(h => h.kind === 'operation').map(h => ({ key: h.id, at: h.createdAt, node: <div className="hist-row"><span className={h.opType === 'profit' ? 'hist-ico profit' : 'hist-ico'}>{h.opType === 'profit' ? <TrendingUp size={16}/> : <Wallet size={16}/>}</span><span className="hist-main"><b>{opLabel(h.opType)}</b><small>{dt(h.createdAt)}</small></span><span className="hist-amt plus">+{money(h.amount)}</span></div> })),
+              ...withdrawals.map(w => ({ key: w.id, at: w.createdAt, node: <div className="hist-row"><span className="hist-ico"><Banknote size={16}/></span><span className="hist-main"><b>{tx('Вывод', 'Withdrawal')} · {w.method === 'card' ? (tx('Карта', 'Card')) : w.method === 'sbp' ? (tx('СБП', 'SBP')) : 'TON'}</b><small>{dt(w.createdAt)} · {w.status === 'pending' ? (tx('В обработке', 'Pending')) : w.status === 'paid' ? (tx('Выплачено', 'Paid')) : (tx('Отклонено', 'Rejected'))}</small></span><span className={w.status === 'paid' ? 'hist-amt' : w.status === 'rejected' ? 'hist-amt plus' : 'hist-amt frozen'}>{w.status === 'rejected' ? '' : '−'}{fmtWd(w.amount, w.currency)}</span></div> }))
+            ].sort((a, b) => b.at - a.at);
+            return rows.length ? <ul className="hist-list">{rows.map(r => <li key={r.key}>{r.node}</li>)}</ul> : <p>{tx('Операций пока нет.', 'No transactions yet.')}</p>;
+          })()}</div>
+          <div className="wd-card">
+            <div className="wd-head"><div><span className="wd-kicker">{tx('ВЫВОД СРЕДСТВ', 'WITHDRAWAL')}</span><h3>{tx('Вывести средства', 'Withdraw funds')}</h3><small>{tx('Обработка до 48 часов', 'Processed within 48 hours')}</small></div><div className="wd-icon"><Banknote size={20}/></div></div>
+            <div className="wd-tabs three">
+              <button type="button" className={wdMethod === 'card' ? 'on' : ''} onClick={() => setWdMethod('card')}><CreditCard size={14}/>{tx('Карта', 'Card')}</button>
+              <button type="button" className={wdMethod === 'sbp' ? 'on' : ''} onClick={() => setWdMethod('sbp')}><Phone size={14}/>{tx('СБП', 'SBP')}</button>
+              <button type="button" className={wdMethod === 'ton' ? 'on' : ''} onClick={() => setWdMethod('ton')}><Gem size={14}/>TON</button>
+            </div>
+            {(() => { const sv = savedFor(wdMethod); return sv.value && (wdMethod === 'ton' || sv.bank) ? <div className="wd-saved"><small>{tx('Сохранённые реквизиты', 'Saved details')}</small><b>{maskReq(wdMethod, sv.value)}</b>{sv.bank && <span>{sv.bank}</span>}</div> : <div className="wd-saved empty"><span>{tx('Реквизиты не указаны', 'No details saved')}</span><button type="button" className="admin-ghost" onClick={() => document.querySelector('.req-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>{tx('Указать реквизиты', 'Add details')}</button></div>; })()}
+            <div className="chips wd-cur">{(wdMethod === 'ton' ? ['GRAM', 'USDT'] : ['RUB']).map(c => <button type="button" key={c} className={wd.cur === c ? 'on' : ''} onClick={() => setWd(o => ({ ...o, cur: c as WdCur, amount: '', result: 'idle' }))}>{c === 'RUB' ? '₽ RUB' : c}</button>)}</div>
+            <div className="wd-row"><input className="wd-field" type="number" inputMode="decimal" min="0" value={wd.amount} onChange={e => setWd(o => ({ ...o, amount: e.target.value, result: 'idle' }))} placeholder={tx('Сумма', 'Amount')}/><button type="button" className="wd-all" onClick={() => { const k = wd.cur === 'RUB' ? 1 : wd.cur === 'GRAM' ? rates?.gram : rates?.usd; if (k) { const d = wd.cur === 'GRAM' ? 1000 : 100; setWd(o => ({ ...o, amount: String(Math.floor(stats.balance / k * d) / d), result: 'idle' })); } }}>{tx('ВСЁ', 'MAX')}</button></div>
+            <div className="wd-receive"><div><small>{tx('ВЫ ПОЛУЧИТЕ', 'YOU RECEIVE')}</small><b>{fmtWd(Number(wd.amount.replace(',', '.')) || 0, wd.cur)}</b></div><span className="wd-refresh"><RefreshCw size={16}/></span></div>
+            {wd.cur !== 'RUB' && rates && <p className="wd-note">1 {wd.cur} = {fmt(wd.cur === 'GRAM' ? rates.gram : rates.usd)} ₽ · {tx('будет заморожено', 'will be frozen')} ≈ {fmt(Math.ceil((wdRub(Number(wd.amount.replace(',', '.')) || 0, wd.cur) || 0) * 100) / 100)} ₽</p>}
+            <button type="button" className="wd-submit" disabled={wd.busy} onClick={submitWithdraw}><Banknote size={16}/>{wd.busy ? '…' : (tx('Вывести', 'Withdraw'))}</button>
+            {wd.result === 'low' && <div className="wd-result low">{tx('Недостаточно средств на балансе. ', 'Insufficient balance. ')}{money(stats.balance)}</div>}
+            {wd.result === 'err' && <div className="wd-result low">{wd.msg}</div>}
+            {wd.result === 'ok' && <div className="wd-result ok">{tx('Заявка отправлена администратору. Сумма заморожена до обработки (до 48 часов). Вопросы: ', 'The request was sent to the administrator. The amount is frozen until it is processed (up to 48 hours). Questions: ')}<a href={manager.url} target="_blank" rel="noreferrer">@{manager.username}</a></div>}
+            <p className="wd-note">{tx('Вывод только на сохранённые реквизиты: карта и СБП в рублях, TON-кошелёк в GRAM или USDT.', 'Withdrawals go only to your saved details: card and SBP in rubles, TON wallet in GRAM or USDT.')}</p>
+          </div>
           <a className="bot-card-link" href={botUrl} target="_blank" rel="noreferrer"><span className="bot-avatar"><ShieldCheck size={19}/></span><span><b>@Playerok_Guarantor_Bot</b><small>{t.bot}</small></span><ExternalLink size={15}/></a>
         </div>
       </section>}
@@ -911,10 +1053,10 @@ function App() {
         <div className="admin-notice"><Globe2 size={17}/><span>{databaseReady ? t.localOnly : `${t.databaseUnavailable} ${databaseError}`}</span></div>
         <div className="admin-tools"><button type="button" onClick={migrateLocalData}><Upload size={15}/>{t.importLocal}</button></div>
         <section className="admin-form panel">
-          <h2><Gift size={19}/>{lang === 'RU' ? 'Добавить пачкой' : 'Bulk add gifts'}</h2>
-          <label>{lang === 'RU' ? 'Ссылки на подарки, цена в ₽ через пробел после ссылки (по одной на строку, до 25 за раз)' : 'Gift links with the ₽ price after a space (one per line, up to 25 at a time)'}<textarea rows={5} value={batchText} onChange={e => setBatchText(e.target.value)} placeholder={'https://t.me/nft/MoodPack-112928 1900\nhttps://t.me/nft/IceCream-145403 780'}/></label>
-          <label>{lang === 'RU' ? 'Цена для строк без цены, ₽ (необязательно)' : 'Price for lines without one, ₽ (optional)'}<input type="number" min="0" step="any" value={batchPrice} onChange={e => setBatchPrice(e.target.value)} placeholder="1500"/></label>
-          <button className="primary-btn admin-submit" type="button" disabled={batchBusy || !batchText.trim()} onClick={addBatch}><Plus size={17}/>{batchBusy ? (lang === 'RU' ? 'Загружаю…' : 'Loading…') : (lang === 'RU' ? 'Добавить все' : 'Add all')}</button>
+          <h2><Gift size={19}/>{tx('Добавить пачкой', 'Bulk add gifts')}</h2>
+          <label>{tx('Ссылки на подарки, цена в ₽ через пробел после ссылки (по одной на строку, до 25 за раз)', 'Gift links with the ₽ price after a space (one per line, up to 25 at a time)')}<textarea rows={5} value={batchText} onChange={e => setBatchText(e.target.value)} placeholder={'https://t.me/nft/MoodPack-112928 1900\nhttps://t.me/nft/IceCream-145403 780'}/></label>
+          <label>{tx('Цена для строк без цены, ₽ (необязательно)', 'Price for lines without one, ₽ (optional)')}<input type="number" min="0" step="any" value={batchPrice} onChange={e => setBatchPrice(e.target.value)} placeholder="1500"/></label>
+          <button className="primary-btn admin-submit" type="button" disabled={batchBusy || !batchText.trim()} onClick={addBatch}><Plus size={17}/>{batchBusy ? (tx('Загружаю…', 'Loading…')) : (tx('Добавить все', 'Add all'))}</button>
           {batchReport && <p className="admin-hint" style={{ whiteSpace: 'pre-line' }}>{batchReport}</p>}
         </section>
         <form className="admin-form panel" onSubmit={addGift}>
@@ -925,51 +1067,59 @@ function App() {
           <div className="admin-field-row"><label>{t.model}<input required value={giftForm.model} onChange={e => updateForm('model', e.target.value)} placeholder="Spring Day"/></label><label>{t.modelRarity}<input value={giftForm.modelRarity} onChange={e => updateForm('modelRarity', e.target.value)} placeholder="0.4%"/></label></div>
           <div className="admin-field-row"><label>{t.background}<input required value={giftForm.backdrop} onChange={e => updateForm('backdrop', e.target.value)} placeholder="Electric Purple"/></label><label>{t.backgroundRarity}<input value={giftForm.backdropRarity} onChange={e => updateForm('backdropRarity', e.target.value)} placeholder="0.83%"/></label></div>
           <div className="admin-field-row"><label>{t.pattern}<input required value={giftForm.symbol} onChange={e => updateForm('symbol', e.target.value)} placeholder="Spider Web"/></label><label>{t.patternRarity}<input value={giftForm.symbolRarity} onChange={e => updateForm('symbolRarity', e.target.value)} placeholder="0.55%"/></label></div>
-          <label>{lang === 'RU' ? 'Цена в рублях (необязательно)' : 'Price in rubles (optional)'}<input type="number" min="0" step="any" value={giftForm.price} onChange={e => updateForm('price', e.target.value)} placeholder="1500"/></label>
-          <details className="admin-advanced"><summary>{lang === 'RU' ? 'Дополнительные настройки изображения' : 'Advanced image settings'}</summary><label>{t.imageUrl}<input type="url" value={giftForm.image} onChange={e => updateForm('image', e.target.value)} placeholder="https://.../gift.webp"/></label></details>
+          <label>{tx('Цена в рублях (необязательно)', 'Price in rubles (optional)')}<input type="number" min="0" step="any" value={giftForm.price} onChange={e => updateForm('price', e.target.value)} placeholder="1500"/></label>
+          <details className="admin-advanced"><summary>{tx('Дополнительные настройки изображения', 'Advanced image settings')}</summary><label>{t.imageUrl}<input type="url" value={giftForm.image} onChange={e => updateForm('image', e.target.value)} placeholder="https://.../gift.webp"/></label></details>
           {giftForm.image && <div className="admin-image-preview"><small>{t.imagePreview}</small><img src={giftForm.image} alt="Gift preview" onError={e => { e.currentTarget.style.opacity = '0.25'; }}/></div>}
           <button className="primary-btn admin-submit" type="submit"><Plus size={17}/>{t.saveGift}</button>
         </form>
         <section className="admin-list panel">
           <div className="admin-list-title"><h2>{t.catalogList}</h2><span className="count-pill">{catalog.length}</span></div>
           <div className="admin-tools"><button onClick={exportCatalog}><Upload size={15}/>Export JSON</button><label className="import-button"><ImagePlus size={15}/>Import JSON<input type="file" accept="application/json,.json" onChange={e => { importCatalog(e.target.files?.[0]); e.currentTarget.value = ''; }}/></label></div>
-          {catalog.map(g => <div className="admin-gift-row" key={g.id}><img src={g.image} alt=""/><span><b>{g.collection} #{g.number}</b><small>{g.model} · {g.backdrop} · {g.symbol}</small><span className="price-edit"><input type="number" min="0" step="any" placeholder={lang === 'RU' ? 'Цена ₽' : 'Price ₽'} value={priceEdits[g.id] ?? (g.price ?? '')} onChange={e => setPriceEdits(old => ({ ...old, [g.id]: e.target.value }))}/><button type="button" aria-label="Save price" onClick={() => savePrice(g.id)}><CheckCircle2 size={15}/></button></span></span><button aria-label={`${t.delete} ${g.collection} ${g.number}`} onClick={() => deleteGift(g.id)}><Trash2 size={16}/></button></div>)}
+          {catalog.map(g => <div className="admin-gift-row" key={g.id}><img src={g.image} alt=""/><span><b>{g.collection} #{g.number}</b><small>{g.model} · {g.backdrop} · {g.symbol}</small><span className="price-edit"><input type="number" min="0" step="any" placeholder={tx('Цена ₽', 'Price ₽')} value={priceEdits[g.id] ?? (g.price ?? '')} onChange={e => setPriceEdits(old => ({ ...old, [g.id]: e.target.value }))}/><button type="button" aria-label="Save price" onClick={() => savePrice(g.id)}><CheckCircle2 size={15}/></button></span></span><button aria-label={`${t.delete} ${g.collection} ${g.number}`} onClick={() => deleteGift(g.id)}><Trash2 size={16}/></button></div>)}
         </section>
         <section className="admin-form panel">
-          <h2><Activity size={19}/>{lang === 'RU' ? 'Сводка' : 'Overview'}</h2>
+          <h2><Banknote size={19}/>{tx('Заявки на вывод', 'Withdrawal requests')}</h2>
+          {pendingWd.length === 0 ? <p className="admin-hint">{tx('Новых заявок нет.', 'No pending requests.')}</p> : pendingWd.map(w => <div className="wd-pending" key={w.id}>
+            <span><b>{fmtWd(w.amount, w.currency)} <small>(≈ {fmt(w.amountRub)} ₽)</small></b><small>ID <code>{w.telegramId}</code> · {w.method === 'card' ? 'Карта' : w.method === 'sbp' ? 'СБП' : 'TON'}{w.bank ? ` · ${w.bank}` : ''}</small><small className="mono">{w.details}</small></span>
+            <span className="wd-pending-actions"><button type="button" className="buy-btn" onClick={() => resolveWd(w.id, 'paid')}><CheckCircle2 size={14}/></button><button type="button" className="mg-ghost" aria-label="Reject" onClick={() => resolveWd(w.id, 'rejected')}><X size={14}/></button></span>
+          </div>)}
+          <button type="button" className="admin-ghost" onClick={() => void loadPending()}>{tx('Обновить', 'Refresh')}</button>
+        </section>
+        <section className="admin-form panel">
+          <h2><Activity size={19}/>{tx('Сводка', 'Overview')}</h2>
           {summary ? <div className="adm-grid">{([
-            [lang === 'RU' ? 'Пользователей' : 'Users', summary.users], [lang === 'RU' ? 'Новых сегодня' : 'New today', summary.newToday], [lang === 'RU' ? 'За 7 дней' : 'Last 7 days', summary.newWeek], [lang === 'RU' ? 'Устройств' : 'Devices', summary.devices],
-            [lang === 'RU' ? 'Подарков в маркете' : 'Market gifts', summary.marketGifts], [lang === 'RU' ? 'В продаже' : 'For sale', summary.forSale], [lang === 'RU' ? 'От пользователей' : 'By users', summary.userListed], [lang === 'RU' ? 'Зачислено' : 'Credited', summary.credited],
-            [lang === 'RU' ? 'Отзывов' : 'Reviews', summary.reviews], [lang === 'RU' ? 'Записей истории' : 'History rows', summary.history], [lang === 'RU' ? 'Сумма балансов' : 'Total balance', `${fmt(summary.totalBalance)} ₽`], [lang === 'RU' ? 'Потрачено всего' : 'Total spent', `${fmt(summary.totalSpent)} ₽`]
+            [tx('Пользователей', 'Users'), summary.users], [tx('Новых сегодня', 'New today'), summary.newToday], [tx('За 7 дней', 'Last 7 days'), summary.newWeek], [tx('Устройств', 'Devices'), summary.devices],
+            [tx('Подарков в маркете', 'Market gifts'), summary.marketGifts], [tx('В продаже', 'For sale'), summary.forSale], [tx('От пользователей', 'By users'), summary.userListed], [tx('Зачислено', 'Credited'), summary.credited],
+            [tx('Отзывов', 'Reviews'), summary.reviews], [tx('Записей истории', 'History rows'), summary.history], [tx('Сумма балансов', 'Total balance'), `${fmt(summary.totalBalance)} ₽`], [tx('Потрачено всего', 'Total spent'), `${fmt(summary.totalSpent)} ₽`]
           ] as [string, string | number][]).map(([k, v]) => <div key={k}><small>{k}</small><b>{typeof v === 'number' ? fmt(v) : v}</b></div>)}</div> : <p className="admin-hint">…</p>}
-          <button type="button" className="admin-ghost" onClick={() => adminPost<Record<string, number>>('/api/admin-stats', { action: 'summary' }).then(setSummary).catch(() => {})}>{lang === 'RU' ? 'Обновить' : 'Refresh'}</button>
+          <button type="button" className="admin-ghost" onClick={() => adminPost<Record<string, number>>('/api/admin-stats', { action: 'summary' }).then(setSummary).catch(() => {})}>{tx('Обновить', 'Refresh')}</button>
         </section>
         <section className="admin-form panel">
-          <h2><UserRound size={19}/>{lang === 'RU' ? 'Карточка пользователя' : 'User card'}</h2>
+          <h2><UserRound size={19}/>{tx('Карточка пользователя', 'User card')}</h2>
           <label>{t.userId}<input inputMode="numeric" value={cardId} onChange={e => setCardId(e.target.value.trim())} placeholder="123456789"/></label>
-          <button type="button" className="primary-btn admin-submit" onClick={findUser}><Search size={17}/>{lang === 'RU' ? 'Найти' : 'Find'}</button>
+          <button type="button" className="primary-btn admin-submit" onClick={findUser}><Search size={17}/>{tx('Найти', 'Find')}</button>
           {userCard && <div className="adm-grid">{([
-            [lang === 'RU' ? 'Баланс' : 'Balance', `${fmt(Number(userCard.balance))} ₽`], [lang === 'RU' ? 'Потрачено' : 'Spent', `${fmt(Number(userCard.spent))} ₽`], [lang === 'RU' ? 'Покупок' : 'Purchases', fmt(Number(userCard.purchases))], [lang === 'RU' ? 'Устройств' : 'Devices', fmt(Number(userCard.devices))],
-            [lang === 'RU' ? 'Подарков' : 'Gifts', fmt(Number(userCard.gifts))], [lang === 'RU' ? 'В продаже' : 'Listed', fmt(Number(userCard.listed))], [lang === 'RU' ? 'Записей истории' : 'History rows', fmt(Number(userCard.history))], [lang === 'RU' ? 'Устройство' : 'Device', String(userCard.lastDevice || '—')]
+            [tx('Баланс', 'Balance'), `${fmt(Number(userCard.balance))} ₽`], [tx('Потрачено', 'Spent'), `${fmt(Number(userCard.spent))} ₽`], [tx('Покупок', 'Purchases'), fmt(Number(userCard.purchases))], [tx('Устройств', 'Devices'), fmt(Number(userCard.devices))],
+            [tx('Подарков', 'Gifts'), fmt(Number(userCard.gifts))], [tx('В продаже', 'Listed'), fmt(Number(userCard.listed))], [tx('Записей истории', 'History rows'), fmt(Number(userCard.history))], [tx('Устройство', 'Device'), String(userCard.lastDevice || '—')]
           ] as [string, string][]).map(([k, v]) => <div key={k}><small>{k}</small><b>{v}</b></div>)}</div>}
-          {userCard && <p className="admin-hint">{lang === 'RU' ? 'ID подставлен во все формы ниже.' : 'ID was filled into the forms below.'}</p>}
+          {userCard && <p className="admin-hint">{tx('ID подставлен во все формы ниже.', 'ID was filled into the forms below.')}</p>}
         </section>
         <form className="admin-form panel review-admin-form" onSubmit={addUserGifts}>
-          <h2><Gift size={19}/>{lang === 'RU' ? 'Зачислить подарок пользователю' : 'Credit a gift to a user'}</h2>
+          <h2><Gift size={19}/>{tx('Зачислить подарок пользователю', 'Credit a gift to a user')}</h2>
           <label>{t.userId}<input required inputMode="numeric" pattern="[0-9]{1,15}" value={ugForm.telegramId} onChange={e => setUgForm(old => ({ ...old, telegramId: e.target.value.trim() }))} placeholder="123456789"/></label>
-          <label>{lang === 'RU' ? 'Ссылки на подарки (по одной на строку, до 10)' : 'Gift links (one per line, up to 10)'}<textarea rows={3} required value={ugForm.links} onChange={e => setUgForm(old => ({ ...old, links: e.target.value }))} placeholder="https://t.me/nft/MoodPack-112928"/></label>
-          <button className="primary-btn admin-submit" type="submit"><Plus size={17}/>{lang === 'RU' ? 'Зачислить' : 'Credit'}</button>
-          {ugList.map(g => <div className="admin-hist-row" key={g.id}><span><b>{g.collection} #{g.number}</b><small>{g.price != null ? `${fmt(g.price)} ₽` : (lang === 'RU' ? 'не в продаже' : 'not for sale')}</small></span><button type="button" aria-label="Delete" onClick={() => removeUserGift(g.id)}><Trash2 size={15}/></button></div>)}
+          <label>{tx('Ссылки на подарки (по одной на строку, до 10)', 'Gift links (one per line, up to 10)')}<textarea rows={3} required value={ugForm.links} onChange={e => setUgForm(old => ({ ...old, links: e.target.value }))} placeholder="https://t.me/nft/MoodPack-112928"/></label>
+          <button className="primary-btn admin-submit" type="submit"><Plus size={17}/>{tx('Зачислить', 'Credit')}</button>
+          {ugList.map(g => <div className="admin-hist-row" key={g.id}><span><b>{g.collection} #{g.number}</b><small>{g.price != null ? `${fmt(g.price)} ₽` : (tx('не в продаже', 'not for sale'))}</small></span><button type="button" aria-label="Delete" onClick={() => removeUserGift(g.id)}><Trash2 size={15}/></button></div>)}
         </form>
         <form className="admin-form panel review-admin-form" onSubmit={saveHistory}>
-          <h2><ShoppingBag size={19}/>{lang === 'RU' ? 'История пользователя' : 'User history'}</h2>
+          <h2><ShoppingBag size={19}/>{tx('История пользователя', 'User history')}</h2>
           <label>{t.userId}<input required inputMode="numeric" pattern="[0-9]{1,15}" value={histForm.telegramId} onChange={e => setHistForm(old => ({ ...old, telegramId: e.target.value.trim() }))} placeholder="123456789"/></label>
-          <div className="admin-rating-field"><div className="admin-rating-picker">{(['purchase', 'topup', 'profit'] as const).map(m => <button key={m} type="button" className={histForm.type === m ? 'rating-star selected' : 'rating-star'} style={{ width: 'auto', padding: '0 12px' }} onClick={() => setHistForm(old => ({ ...old, type: m }))}>{m === 'purchase' ? (lang === 'RU' ? 'Покупка' : 'Purchase') : m === 'topup' ? (lang === 'RU' ? 'Пополнение' : 'Top-up') : (lang === 'RU' ? 'Прибыль' : 'Profit')}</button>)}</div></div>
-          {histForm.type === 'purchase' && <label>{lang === 'RU' ? 'Ссылка на NFT' : 'NFT link'}<input required value={histForm.link} onChange={e => setHistForm(old => ({ ...old, link: e.target.value }))} placeholder="https://t.me/nft/MoodPack-112928"/></label>}
-          <label>{lang === 'RU' ? 'Сумма, ₽' : 'Amount, ₽'}<input required type="number" step="any" min="0" value={histForm.amount} onChange={e => setHistForm(old => ({ ...old, amount: e.target.value }))} placeholder="1900"/></label>
+          <div className="admin-rating-field"><div className="admin-rating-picker">{(['purchase', 'topup', 'profit'] as const).map(m => <button key={m} type="button" className={histForm.type === m ? 'rating-star selected' : 'rating-star'} style={{ width: 'auto', padding: '0 12px' }} onClick={() => setHistForm(old => ({ ...old, type: m }))}>{m === 'purchase' ? (tx('Покупка', 'Purchase')) : m === 'topup' ? (tx('Пополнение', 'Top-up')) : (tx('Прибыль', 'Profit'))}</button>)}</div></div>
+          {histForm.type === 'purchase' && <label>{tx('Ссылка на NFT', 'NFT link')}<input required value={histForm.link} onChange={e => setHistForm(old => ({ ...old, link: e.target.value }))} placeholder="https://t.me/nft/MoodPack-112928"/></label>}
+          <label>{tx('Сумма, ₽', 'Amount, ₽')}<input required type="number" step="any" min="0" value={histForm.amount} onChange={e => setHistForm(old => ({ ...old, amount: e.target.value }))} placeholder="1900"/></label>
           <label>{t.reviewDate}<input type="datetime-local" required value={histForm.date} onChange={e => setHistForm(old => ({ ...old, date: e.target.value }))}/></label>
-          <button className="primary-btn admin-submit" type="submit"><Plus size={17}/>{lang === 'RU' ? 'Добавить запись' : 'Add entry'}</button>
-          <button type="button" className="admin-ghost" onClick={loadAdminHist}>{lang === 'RU' ? 'Показать записи этого ID' : 'Show entries for this ID'}</button>
+          <button className="primary-btn admin-submit" type="submit"><Plus size={17}/>{tx('Добавить запись', 'Add entry')}</button>
+          <button type="button" className="admin-ghost" onClick={loadAdminHist}>{tx('Показать записи этого ID', 'Show entries for this ID')}</button>
           {adminHist.map(h => <div className="admin-hist-row" key={h.id}><span><b>{h.title}</b><small>{h.kind === 'operation' ? opLabel(h.opType) + ' · ' : ''}{fmt(h.amount)} ₽ · {dt(h.createdAt)}</small></span><button type="button" aria-label="Delete" onClick={() => deleteHistory(h.id)}><Trash2 size={15}/></button></div>)}
         </form>
         <form className="admin-form panel review-admin-form" onSubmit={saveStats}>
@@ -985,10 +1135,10 @@ function App() {
         </form>
         <form className="admin-form panel review-admin-form" onSubmit={addReview}>
           <h2><MessageSquare size={19}/>{t.addReview}</h2>
-          <label>{t.reviewUsername}<input required maxLength={40} value={reviewForm.username} onChange={e => setReviewForm(old => ({ ...old, username: e.target.value }))} placeholder={lang === 'RU' ? 'Например, Alex' : 'For example, Alex'}/></label>
+          <label>{t.reviewUsername}<input required maxLength={40} value={reviewForm.username} onChange={e => setReviewForm(old => ({ ...old, username: e.target.value }))} placeholder={tx('Например, Alex', 'For example, Alex')}/></label>
           <div className="admin-rating-field"><span>{t.reviewRating}</span><div className="admin-rating-picker" role="radiogroup" aria-label={t.reviewRating}>{[1,2,3,4,5].map(star => <button key={star} type="button" role="radio" aria-checked={reviewForm.rating === star} aria-label={`${star} / 5`} className={star <= reviewForm.rating ? 'rating-star selected' : 'rating-star'} onClick={() => setReviewForm(old => ({ ...old, rating: star }))}><Star size={25} fill={star <= reviewForm.rating ? 'currentColor' : 'none'}/></button>)}</div></div>
           <label>{t.reviewDate}<input type="datetime-local" required value={reviewForm.date} onChange={e => setReviewForm(old => ({ ...old, date: e.target.value }))}/></label>
-          <label>{t.reviewText}<textarea required maxLength={900} rows={4} value={reviewForm.text} onChange={e => setReviewForm(old => ({ ...old, text: e.target.value }))} placeholder={lang === 'RU' ? 'Напиши текст отзыва…' : 'Write the review…'}/></label>
+          <label>{t.reviewText}<textarea required maxLength={900} rows={4} value={reviewForm.text} onChange={e => setReviewForm(old => ({ ...old, text: e.target.value }))} placeholder={tx('Напиши текст отзыва…', 'Write the review…')}/></label>
           <button className="primary-btn admin-submit" type="submit"><Plus size={17}/>{t.saveReview}</button>
         </form>
         <section className="admin-list panel">
@@ -999,8 +1149,8 @@ function App() {
       </section>}
     </main>
 
-    {tab !== 'admin' && <nav className="bottom-nav" aria-label="Main navigation">
-      {nav.map(item => { const Icon = item.icon; return <button key={item.id} className={tab === item.id ? 'nav-item active' : 'nav-item'} onClick={() => go(item.id)}><Icon size={20}/><span>{lang === 'EN' ? item.label : item.ru}</span></button>; })}
+    {tab !== 'admin' && <nav className="bottom-nav" aria-label="Main navigation" style={{ '--i': Math.max(0, nav.findIndex(n => n.id === navTab)) } as React.CSSProperties}><span className="nav-lens" aria-hidden="true"/>
+      {nav.map(item => { const Icon = item.icon; return <button key={item.id} className={navTab === item.id ? 'nav-item active' : 'nav-item'} onClick={() => go(item.id)}><Icon size={20}/><span>{tx(item.ru, item.label)}</span></button>; })}
     </nav>}
     <footer className="footer">
       <a href={botUrl} target="_blank" rel="noreferrer">@Playerok_Guarantor_Bot <ExternalLink size={11}/></a>
@@ -1015,18 +1165,28 @@ function App() {
         <span className="sp-dot d1"/><span className="sp-dot d2"/><span className="sp-dot d3"/>
       </div>
       <b className="splash-name">PLAYEROK</b>
-      <small className="splash-tag">{lang === 'RU' ? 'Маркетплейс подарков' : 'Gift marketplace'}</small>
-      <div className="splash-status"><span>{lang === 'RU' ? 'Подключаемся' : 'Connecting'}</span><span>{lang === 'RU' ? 'Загружаем подарки' : 'Loading gifts'}</span><span>{lang === 'RU' ? 'Почти готово' : 'Almost ready'}</span></div>
+      <small className="splash-tag">{tx('Маркетплейс подарков', 'Gift marketplace')}</small>
+      <div className="splash-status"><span>{tx('Подключаемся', 'Connecting')}</span><span>{tx('Загружаем подарки', 'Loading gifts')}</span><span>{tx('Почти готово', 'Almost ready')}</span></div>
       <div className="splash-bar"><i style={{ width: `${pct}%` }}/></div>
       <span className="splash-pct">{Math.round(pct)}%</span>
     </div>}
+    {!onboarded && profileLoaded && splashGone && <div className="onboard-back"><div className="onboard-card" role="dialog">
+      <div className="onboard-logo"><img src="/playerok-symbol.png" alt=""/></div>
+      <h2>{tx('Добро пожаловать в Playerok', 'Welcome to Playerok')}</h2>
+      <p>{tx('Выберите язык и валюту. Позже их можно изменить в профиле.', 'Choose your language and currency. You can change them later in the profile.')}</p>
+      <small>{tx('Язык', 'Language')}</small>
+      <div className="chips">{LANG_LIST.map(([c, n]) => <button type="button" key={c} className={lang === c ? 'on' : ''} onClick={() => chooseLang(c)}>{n}</button>)}</div>
+      <small>{tx('Валюта', 'Currency')}</small>
+      <div className="chips">{(['RUB', 'USD', 'GRAM'] as Currency[]).map(c => <button type="button" key={c} className={currency === c ? 'on' : ''} onClick={() => changeCurrency(c)}>{c === 'RUB' ? '₽ RUB' : c === 'USD' ? '$ USD' : 'GRAM'}</button>)}</div>
+      <button type="button" className="primary-btn" onClick={finishOnboarding}>{tx('Продолжить', 'Continue')}</button>
+    </div></div>}
     {buyGift && <div className="modal-back" onClick={() => setBuyGift(null)}><div className="modal-card" role="dialog" onClick={e => e.stopPropagation()}>
       <button className="modal-x" aria-label="Close" onClick={() => setBuyGift(null)}><X size={16}/></button>
       <div className="modal-icon"><Wallet size={24}/></div>
-      <h3>{lang === 'RU' ? 'Недостаточно средств на балансе' : 'Insufficient balance'}</h3>
-      <p>{lang === 'RU' ? `Цена: ${money(buyGift.price ?? 0)}, ваш баланс: ${money(stats.balance)}. Пополните баланс через бота или менеджера.` : `Price: ${money(buyGift.price ?? 0)}, your balance: ${money(stats.balance)}. Top up via the bot or the manager.`}</p>
-      <a className="primary-btn" href={botUrl} target="_blank" rel="noreferrer"><ShieldCheck size={16}/>{lang === 'RU' ? 'Пополнить через бота' : 'Top up via bot'}</a>
-      <a className="primary-btn modal-alt" href={manager.url} target="_blank" rel="noreferrer"><UserRound size={16}/>{lang === 'RU' ? 'Написать менеджеру' : 'Contact manager'} @{manager.username}</a>
+      <h3>{tx('Недостаточно средств на балансе', 'Insufficient balance')}</h3>
+      <p>{tx('Цена', 'Price')}: {money(buyGift.price ?? 0)} · {tx('ваш баланс', 'your balance')}: {money(stats.balance)}. {tx('Пополните баланс через бота или менеджера.', 'Top up via the bot or the manager.')}</p>
+      <a className="primary-btn" href={botUrl} target="_blank" rel="noreferrer"><ShieldCheck size={16}/>{tx('Пополнить через бота', 'Top up via bot')}</a>
+      <a className="primary-btn modal-alt" href={manager.url} target="_blank" rel="noreferrer"><UserRound size={16}/>{tx('Написать менеджеру', 'Contact manager')} @{manager.username}</a>
     </div></div>}
     {toast && <div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
   </div>;

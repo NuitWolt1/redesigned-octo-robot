@@ -12,8 +12,7 @@ function getConfig() {
 }
 
 export async function databaseRequest<T>(
-  table: 'market_gifts' | 'reviews' | 'user_stats' | 'user_devices' | 'user_history' | 'app_settings' | 'user_gifts'
-    | 'user_profile' | 'withdrawals' | 'rpc/create_withdrawal' | 'rpc/resolve_withdrawal',
+  table: 'market_gifts' | 'reviews' | 'user_stats' | 'user_devices' | 'user_history' | 'app_settings' | 'user_gifts' | 'user_profile' | 'withdrawals' | 'rpc/create_withdrawal' | 'rpc/resolve_withdrawal',
   query: URLSearchParams,
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   payload?: unknown,
@@ -47,6 +46,8 @@ export async function databaseRequest<T>(
   if (!response.ok) {
     // Do not leak credentials or raw database details to public clients.
     console.error(`Supabase request failed (${table}, ${method}):`, response.status, parsed);
+    const code = parsed && typeof parsed === 'object' && 'message' in parsed ? String((parsed as { message: unknown }).message) : '';
+    if (/^(insufficient_funds|already_resolved|not_found|bad_status)$/.test(code)) throw new Error(code);
     throw new Error(`Database request failed (${response.status}).`);
   }
   return parsed as T;
