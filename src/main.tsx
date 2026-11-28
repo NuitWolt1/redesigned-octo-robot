@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState, useRef } from 'react';
 import {
   createRoot } from 'react-dom/client';
 import {
-  Gamepad2, Gift, LockKeyhole, Sparkles, UserRound, Search, ChevronDown, Gem, TrendingUp, Activity, Wallet, ShoppingBag, ArrowUpRight, X, ExternalLink, ShieldCheck, Moon, Sun, ArrowLeft, Plus, Trash2, ImagePlus, CheckCircle2, Upload, UserRoundCheck, Globe2, MessageSquare, Star, CreditCard, Phone, Banknote, RefreshCw, SlidersHorizontal, Share2
+  Gamepad2, Gift, LockKeyhole, Sparkles, UserRound, Search, ChevronDown, Gem, TrendingUp, Activity, Wallet, ShoppingBag, ArrowUpRight, X, ExternalLink, ShieldCheck, Moon, Sun, ArrowLeft, Plus, Trash2, ImagePlus, CheckCircle2, Upload, UserRoundCheck, Globe2, MessageSquare, Star, CreditCard, Phone, Banknote, RefreshCw, SlidersHorizontal, Share2, Rocket, Trophy, ArrowRight
 } from 'lucide-react';
 import './style.css';
 import './design.css';
@@ -13,6 +13,8 @@ const LANG_LIST: [Lang, string][] = [['RU', 'Русский'], ['EN', 'English']
 type Currency = 'RUB' | 'USD' | 'GRAM';
 type WdCur = 'RUB' | 'GRAM' | 'USDT';
 type ProfileData = { currency?: string; language?: string; rubCard?: string; rubCardBank?: string; rubPhone?: string; rubBank?: string; tonWallet?: string };
+type UpgradeBrief = { collection: string; number: number; model: string; backdrop: string; symbol: string; image: string; source: string };
+type UpgradeResult = { win: boolean; roll: number; chance: number; value: number; targetPrice: number; stake: UpgradeBrief; target: UpgradeBrief };
 type Withdrawal = { id: string; telegramId?: string; method: 'card' | 'sbp' | 'ton'; currency: WdCur; amount: number; amountRub: number; status: 'pending' | 'paid' | 'rejected'; createdAt: number; details?: string; bank?: string | null };
 const BANKS = ['Сбербанк', 'Т-Банк', 'Альфа-Банк', 'ВТБ', 'Райффайзенбанк', 'Газпромбанк', 'Открытие', 'Совкомбанк', 'Россельхозбанк', 'МКБ'];
 function BankSelect({ value, onChange, tx }: { value: string; onChange: (v: string) => void; tx: (ru: string, en: string) => string }) {
@@ -169,6 +171,8 @@ const copy = {
 const copyAll: Record<Lang, typeof copy.EN> = { ...copy, ZH: { ...copy.EN, ...{"games": "游戏暂不可用", "gamesSub": "可用游戏将显示在这里。", "market": "Telegram 礼物", "marketSub": "Telegram 收藏礼物", "my": "我的礼物", "mySub": "您的礼物、报价和购买记录集中在这里。", "event": "活动暂不可用", "eventSub": "新活动和特别优惠将显示在这里。", "profile": "个人资料", "balance": "余额", "spent": "已花费", "purchases": "购买次数", "language": "语言", "add": "充值", "fundSub": "充值和提现暂不可用。", "search": "搜索礼物", "featured": "推荐", "low": "编号从小到大", "high": "编号从大到小", "listed": "目录中的礼物", "floor": "最小编号", "volume": "收藏系列", "openNumbers": "礼物编号", "openDeals": "礼物系列", "unavailable": "不可用", "retry": "重试", "offers": "报价", "history": "历史", "marketButton": "前往市场", "noPersonalGifts": "您还没有任何礼物。", "noOffers": "您还没有任何报价。", "noHistory": "您的购买记录为空。", "reviews": "评价", "reviewsSub": "Playerok 用户的反馈", "noReviews": "暂无评价", "noReviewsSub": "评价将显示在这里。", "reviewCount": "评价数", "averageRating": "平均评分", "model": "模型", "backdrop": "背景", "symbol": "图案", "collection": "系列", "bot": "打开 Telegram 机器人", "gamesInfo": "此部分目前为空。", "telegramConnect": "请从 Telegram 打开此应用以显示您的资料。", "connect": "打开 Telegram 机器人", "account": "TELEGRAM 账号", "connected": "Telegram 资料已连接", "notConnected": "未找到 Telegram 资料", "premium": "TELEGRAM 会员", "openNft": "在 Telegram 查看", "photo": "Telegram 头像", "notInTelegram": "未从 Telegram 打开", "dark": "深色主题", "light": "浅色主题", "back": "返回", "username": "用户名", "userName": "姓名", "total": "项目"} }, AR: { ...copy.EN, ...{"games": "الألعاب غير متاحة", "gamesSub": "ستظهر الألعاب المتاحة هنا.", "market": "هدايا تيليجرام", "marketSub": "هدايا تيليجرام القابلة للجمع", "my": "هداياي", "mySub": "هداياك وعروضك وسجل مشترياتك في مكان واحد.", "event": "الفعاليات غير متاحة", "eventSub": "ستظهر الفعاليات والعروض الخاصة هنا.", "profile": "الملف الشخصي", "balance": "الرصيد", "spent": "المصروف", "purchases": "المشتريات", "language": "اللغة", "add": "إضافة رصيد", "fundSub": "الإيداع والسحب غير متاحين حالياً.", "search": "ابحث عن الهدايا", "featured": "المميزة", "low": "الرقم الأصغر أولاً", "high": "الرقم الأكبر أولاً", "listed": "الهدايا في الكتالوج", "floor": "أصغر رقم", "volume": "المجموعات", "openNumbers": "أرقام الهدايا", "openDeals": "مجموعات الهدايا", "unavailable": "غير متاح", "retry": "إعادة المحاولة", "offers": "العروض", "history": "السجل", "marketButton": "الانتقال إلى السوق", "noPersonalGifts": "ليس لديك أي هدايا بعد.", "noOffers": "ليس لديك أي عروض بعد.", "noHistory": "سجل مشترياتك فارغ.", "reviews": "التقييمات", "reviewsSub": "آراء مستخدمي Playerok", "noReviews": "لا توجد تقييمات بعد", "noReviewsSub": "ستظهر التقييمات هنا.", "reviewCount": "التقييمات", "averageRating": "متوسط التقييم", "model": "النموذج", "backdrop": "الخلفية", "symbol": "النقش", "collection": "المجموعة", "bot": "فتح بوت تيليجرام", "gamesInfo": "هذا القسم فارغ حالياً.", "telegramConnect": "افتح هذا التطبيق من تيليجرام لعرض ملفك الشخصي.", "connect": "فتح بوت تيليجرام", "account": "حساب تيليجرام", "connected": "تم ربط ملف تيليجرام", "notConnected": "لم يتم العثور على ملف تيليجرام", "premium": "تيليجرام بريميوم", "openNft": "عرض في تيليجرام", "photo": "صورة تيليجرام", "notInTelegram": "لم يُفتح من تيليجرام", "dark": "المظهر الداكن", "light": "المظهر الفاتح", "back": "رجوع", "username": "اسم المستخدم", "userName": "الاسم", "total": "العناصر"} } };
 // Переводы коротких строк интерфейса (ключ — английский текст) для китайского и арабского; без перевода показывается английский.
 const LOC: Record<'ZH' | 'AR', Record<string, string>> = { ZH: {"Other bank…": "其他银行…", "Bank name": "银行名称", "This is your gift": "这是您的礼物", "Purchase is not available yet": "暂时无法购买", "Listed for sale": "已上架出售", "Removed from sale": "已下架", "Details saved": "收款信息已保存", "Save your payout details in the profile first": "请先在个人资料中保存收款信息", "Enter an amount": "请输入金额", "Sales profit": "销售收益", "Top-up via manager": "通过经理充值", "Filters": "筛选", "Reset": "重置", "Price, ₽": "价格，₽", "from": "从", "to": "到", "By price": "按价格", "Cheapest first": "价格从低到高", "Priciest first": "价格从高到低", "Rarity (rarest trait)": "稀有度（按最稀有特征）", "Any": "不限", "For sale only": "仅显示在售", "Share": "分享", "Deposit gifts": "存入礼物", "Send the gift to": "请将礼物发送给", "After a check it will appear here and you can list it for sale.": "审核后礼物会出现在这里，您可以将其上架出售。", "Send a gift": "发送礼物", "For sale": "在售", "List": "上架", "Change price": "修改价格", "List for sale": "上架出售", "Remove": "下架", "Frozen for withdrawal": "提现冻结中", "Currency": "货币", "Payout details": "收款信息", "Shared by the bot and the app. Withdrawals go only to the saved details.": "机器人与应用共用。提现仅发送到已保存的收款信息。", "Bank card · RUB": "银行卡 · RUB", "Card number": "卡号", "Card bank": "银行卡开户行", "SBP · RUB": "SBP · RUB", "Phone number": "手机号", "SBP bank": "SBP 银行", "TON wallet · GRAM / USDT": "TON 钱包 · GRAM / USDT", "Wallet address": "钱包地址", "Save details": "保存收款信息", "Haptics": "震动", "Sounds": "声音", "Purchase history": "购买记录", "No purchases yet.": "暂无购买。", "Transaction history": "交易记录", "Withdrawal": "提现", "Card": "银行卡", "SBP": "SBP", "Pending": "处理中", "Paid": "已支付", "Rejected": "已拒绝", "No transactions yet.": "暂无交易。", "WITHDRAWAL": "提现", "Withdraw funds": "提现", "Processed within 48 hours": "48 小时内处理", "Saved details": "已保存的收款信息", "No details saved": "尚未保存收款信息", "Add details": "添加收款信息", "Amount": "金额", "MAX": "全部", "YOU RECEIVE": "您将收到", "will be frozen": "将冻结", "Withdraw": "提现", "Insufficient balance. ": "余额不足。", "The request was sent to the administrator. The amount is frozen until it is processed (up to 48 hours). Questions: ": "申请已发送给管理员。金额将冻结至处理完成（最长 48 小时）。咨询：", "Withdrawals go only to your saved details: card and SBP in rubles, TON wallet in GRAM or USDT.": "提现仅发送到您保存的收款信息：银行卡和 SBP 使用卢布，TON 钱包使用 GRAM 或 USDT。", "Gift marketplace": "礼物市场", "Connecting": "正在连接", "Loading gifts": "正在加载礼物", "Almost ready": "即将完成", "Welcome to Playerok": "欢迎来到 Playerok", "Choose your language and currency. You can change them later in the profile.": "请选择语言和货币，稍后可在个人资料中更改。", "Language": "语言", "Continue": "继续", "Insufficient balance": "余额不足", "Price": "价格", "your balance": "您的余额", "Top up via the bot or the manager.": "请通过机器人或经理充值。", "Top up via bot": "通过机器人充值", "Contact manager": "联系经理", "en-US": "zh-CN", "Games": "游戏", "Market": "市场", "Reviews": "评价", "My gifts": "我的礼物", "Event": "活动", "Profile": "个人资料"}, AR: {"Other bank…": "بنك آخر…", "Bank name": "اسم البنك", "This is your gift": "هذه هديتك", "Purchase is not available yet": "الشراء غير متاح حالياً", "Listed for sale": "تم العرض للبيع", "Removed from sale": "تم إلغاء العرض", "Details saved": "تم حفظ البيانات", "Save your payout details in the profile first": "احفظ بيانات السحب في الملف الشخصي أولاً", "Enter an amount": "أدخل المبلغ", "Sales profit": "أرباح المبيعات", "Top-up via manager": "إيداع عبر المدير", "Filters": "التصفية", "Reset": "إعادة ضبط", "Price, ₽": "السعر، ₽", "from": "من", "to": "إلى", "By price": "حسب السعر", "Cheapest first": "الأرخص أولاً", "Priciest first": "الأغلى أولاً", "Rarity (rarest trait)": "الندرة (أندر سمة)", "Any": "أي", "For sale only": "المعروض للبيع فقط", "Share": "مشاركة", "Deposit gifts": "إيداع الهدايا", "Send the gift to": "أرسل الهدية إلى", "After a check it will appear here and you can list it for sale.": "بعد التحقق ستظهر هنا ويمكنك عرضها للبيع.", "Send a gift": "إرسال هدية", "For sale": "للبيع", "List": "عرض", "Change price": "تغيير السعر", "List for sale": "عرض للبيع", "Remove": "إزالة", "Frozen for withdrawal": "مجمّد للسحب", "Currency": "العملة", "Payout details": "بيانات السحب", "Shared by the bot and the app. Withdrawals go only to the saved details.": "مشتركة بين البوت والتطبيق. يتم السحب فقط إلى البيانات المحفوظة.", "Bank card · RUB": "بطاقة بنكية · RUB", "Card number": "رقم البطاقة", "Card bank": "بنك البطاقة", "SBP · RUB": "SBP · RUB", "Phone number": "رقم الهاتف", "SBP bank": "بنك SBP", "TON wallet · GRAM / USDT": "محفظة TON · GRAM / USDT", "Wallet address": "عنوان المحفظة", "Save details": "حفظ البيانات", "Haptics": "الاهتزاز", "Sounds": "الأصوات", "Purchase history": "سجل المشتريات", "No purchases yet.": "لا توجد مشتريات بعد.", "Transaction history": "سجل العمليات", "Withdrawal": "سحب", "Card": "بطاقة", "SBP": "SBP", "Pending": "قيد المعالجة", "Paid": "تم الدفع", "Rejected": "مرفوض", "No transactions yet.": "لا توجد عمليات بعد.", "WITHDRAWAL": "السحب", "Withdraw funds": "سحب الأموال", "Processed within 48 hours": "تتم المعالجة خلال 48 ساعة", "Saved details": "البيانات المحفوظة", "No details saved": "لا توجد بيانات محفوظة", "Add details": "إضافة بيانات", "Amount": "المبلغ", "MAX": "الكل", "YOU RECEIVE": "ستستلم", "will be frozen": "سيتم تجميده", "Withdraw": "سحب", "Insufficient balance. ": "الرصيد غير كافٍ. ", "The request was sent to the administrator. The amount is frozen until it is processed (up to 48 hours). Questions: ": "تم إرسال الطلب إلى المسؤول. المبلغ مجمّد حتى المعالجة (حتى 48 ساعة). للاستفسار: ", "Withdrawals go only to your saved details: card and SBP in rubles, TON wallet in GRAM or USDT.": "يتم السحب فقط إلى بياناتك المحفوظة: البطاقة وSBP بالروبل، ومحفظة TON بعملة GRAM أو USDT.", "Gift marketplace": "سوق الهدايا", "Connecting": "جارٍ الاتصال", "Loading gifts": "جارٍ تحميل الهدايا", "Almost ready": "على وشك الانتهاء", "Welcome to Playerok": "مرحباً بك في Playerok", "Choose your language and currency. You can change them later in the profile.": "اختر لغتك وعملتك. يمكنك تغييرهما لاحقاً في الملف الشخصي.", "Language": "اللغة", "Continue": "متابعة", "Insufficient balance": "الرصيد غير كافٍ", "Price": "السعر", "your balance": "رصيدك", "Top up via the bot or the manager.": "اشحن الرصيد عبر البوت أو المدير.", "Top up via bot": "الشحن عبر البوت", "Contact manager": "التواصل مع المدير", "en-US": "ar", "Games": "الألعاب", "Market": "السوق", "Reviews": "التقييمات", "My gifts": "هداياي", "Event": "الفعاليات", "Profile": "الملف الشخصي"} };
+Object.assign(LOC.ZH, {"Games": "游戏", "Stake your NFT and upgrade it into a pricier one": "押上您的 NFT，升级为更贵的 NFT", "Your NFT": "您的 NFT", "You get": "您将获得", "chance": "概率", "Upgrade": "升级", "All": "全部", "My NFTs": "我的 NFT", "No suitable NFTs in the market": "市场中没有合适的 NFT", "You have no gifts to upgrade": "您没有可升级的礼物", "Floor": "地板价", "No floor price for this collection in the market": "市场中没有该系列的地板价", "Chance is below 1%, choose a cheaper NFT": "概率低于 1%，请选择更便宜的 NFT", "Your NFT is valued at its collection floor (the lowest market price). Chance = floor ÷ target price. A lost NFT stays with the market, a won one goes straight to My gifts.": "您的 NFT 按其系列地板价（市场最低价）估值。概率 = 地板价 ÷ 目标价格。输掉的 NFT 留在市场，赢得的会直接进入“我的礼物”。", "You won!": "您赢了！", "Better luck next time": "下次好运", "The gift is now in My gifts": "礼物已进入“我的礼物”", "Your NFT stayed with the market": "您的 NFT 留在了市场", "Chance": "概率", "roll": "点数", "Play again": "再玩一次", "This gift is no longer available": "此礼物已不可用", "This gift is listed for sale": "此礼物正在出售", "This NFT is no longer available": "此 NFT 已不可用", "No floor price for this collection": "该系列没有地板价", "The price changed, try again": "价格已变化，请重试", "Choose an NFT worth more than yours": "请选择比您的更贵的 NFT"});
+Object.assign(LOC.AR, {"Games": "الألعاب", "Stake your NFT and upgrade it into a pricier one": "راهن بـ NFT الخاص بك وحوّله إلى NFT أغلى", "Your NFT": "NFT الخاص بك", "You get": "ستحصل على", "chance": "الاحتمال", "Upgrade": "ترقية", "All": "الكل", "My NFTs": "NFT الخاصة بي", "No suitable NFTs in the market": "لا توجد NFT مناسبة في السوق", "You have no gifts to upgrade": "ليس لديك هدايا للترقية", "Floor": "الحد الأدنى", "No floor price for this collection in the market": "لا يوجد حد أدنى للسعر لهذه المجموعة في السوق", "Chance is below 1%, choose a cheaper NFT": "الاحتمال أقل من 1%، اختر NFT أرخص", "Your NFT is valued at its collection floor (the lowest market price). Chance = floor ÷ target price. A lost NFT stays with the market, a won one goes straight to My gifts.": "تُقدَّر قيمة NFT الخاص بك بالحد الأدنى لسعر مجموعته (أقل سعر في السوق). الاحتمال = الحد الأدنى ÷ سعر الهدف. الـ NFT الخاسر يبقى في السوق، والرابح يذهب مباشرة إلى «هداياي».", "You won!": "لقد فزت!", "Better luck next time": "حظاً أوفر في المرة القادمة", "The gift is now in My gifts": "الهدية الآن في «هداياي»", "Your NFT stayed with the market": "بقي NFT الخاص بك في السوق", "Chance": "الاحتمال", "roll": "الرقم", "Play again": "العب مجدداً", "This gift is no longer available": "هذه الهدية لم تعد متاحة", "This gift is listed for sale": "هذه الهدية معروضة للبيع", "This NFT is no longer available": "هذا الـ NFT لم يعد متاحاً", "No floor price for this collection": "لا يوجد حد أدنى لسعر هذه المجموعة", "The price changed, try again": "تغيّر السعر، حاول مرة أخرى", "Choose an NFT worth more than yours": "اختر NFT أغلى من الخاص بك"});
 
 function getTelegramUser(): TelegramUser | null {
   const user = window.Telegram?.WebApp?.initDataUnsafe?.user;
@@ -299,6 +303,8 @@ function App() {
   const [summary, setSummary] = useState<Record<string, number> | null>(null);
   const [userCard, setUserCard] = useState<Record<string, string | number> | null>(null);
   const [cardId, setCardId] = useState('');
+  const [game, setGame] = useState<'upgrade' | null>(() => new URLSearchParams(window.location.search).get('game') === 'upgrade' ? 'upgrade' : null);
+  const [up, setUp] = useState({ giftId: null as string | null, targetId: null as string | null, mult: 0, view: 'mine' as 'mine' | 'market', angle: 0, spinning: false, busy: false, msg: '', result: null as UpgradeResult | null });
   const [myGifts, setMyGifts] = useState<MyGift[]>([]);
   const [sell, setSell] = useState<{ id: string; price: string } | null>(null);
   const [ugForm, setUgForm] = useState({ telegramId: '', links: '' });
@@ -492,6 +498,47 @@ function App() {
   const deleteHistory = async (id: string) => {
     try { await adminPost('/api/history', { action: 'delete', id }); setAdminHist(old => old.filter(h => h.id !== id)); }
     catch (error) { showToast(error instanceof Error ? error.message : 'Error'); }
+  };
+  // ===== Upgrade: цена своего NFT = флор коллекции, шанс = флор / цена выбранного NFT =====
+  const floors = useMemo(() => {
+    const m = new Map<string, number>();
+    catalog.forEach(g => { if (g.price != null) { const k = g.collection.toLowerCase(); const v = m.get(k); if (v === undefined || g.price < v) m.set(k, g.price); } });
+    return m;
+  }, [catalog]);
+  const floorOf = (collection: string) => floors.get(collection.toLowerCase());
+  const chanceOf = (value: number, price: number) => price > value ? Math.min(95, Math.floor(value / price * 10000) / 100) : 0;
+  const eligible = myGifts.filter(g => g.price == null);
+  const upStake = eligible.find(g => g.id === up.giftId) ?? null;
+  const upTarget = catalog.find(g => g.id === up.targetId && g.price != null && !g.sellerId) ?? null;
+  const upValue = upStake ? floorOf(upStake.collection) : undefined;
+  const upChance = upValue && upTarget?.price ? chanceOf(upValue, upTarget.price) : 0;
+  const shownChance = up.result ? up.result.chance : upChance;
+  const upTargets = useMemo(() => catalog.filter(g => g.price != null && !g.sellerId && (!upValue || (g.price > upValue && g.price >= upValue * up.mult))).sort((a, b) => (a.price ?? 0) - (b.price ?? 0)), [catalog, upValue, up.mult]);
+  const closeUpgrade = () => setUp(o => ({ ...o, result: null, giftId: null, targetId: null, msg: '', view: 'mine' }));
+  const playUpgrade = async () => {
+    if (!upStake || !upTarget || !upValue || upChance < 1 || up.busy) return;
+    setUp(o => ({ ...o, busy: true, result: null, msg: '' }));
+    try {
+      const r = await userPost<UpgradeResult>('/api/game', { action: 'play', giftId: upStake.id, targetId: upTarget.id });
+      const base = Math.ceil(up.angle / 360) * 360;
+      setUp(o => ({ ...o, angle: base + 360 * 6 + (r.roll / 100) * 360, spinning: true }));
+      window.setTimeout(() => {
+        setUp(o => ({ ...o, spinning: false, busy: false, result: r }));
+        window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.(r.win ? 'success' : 'warning');
+        userPost<{ items: MyGift[] }>('/api/mygifts', { action: 'me' }).then(d => setMyGifts(d.items)).catch(() => {});
+        void refreshCatalog();
+      }, 4400);
+    } catch (error) {
+      const code = error instanceof Error ? error.message : '';
+      const known: Record<string, string> = {
+        gift_not_found: tx('Этот подарок больше недоступен', 'This gift is no longer available'), gift_listed: tx('Подарок выставлен на продажу', 'This gift is listed for sale'),
+        target_not_found: tx('Этот NFT уже недоступен', 'This NFT is no longer available'), no_floor: tx('Нет флора для этой коллекции', 'No floor price for this collection'),
+        price_changed: tx('Цена изменилась, попробуйте ещё раз', 'The price changed, try again'), target_too_cheap: tx('Выберите NFT дороже вашего', 'Choose an NFT worth more than yours'),
+        chance_too_low: tx('Шанс меньше 1%, выберите NFT подешевле', 'Chance is below 1%, choose a cheaper NFT')
+      };
+      setUp(o => ({ ...o, busy: false, msg: known[code] ?? code }));
+      if (code === 'price_changed' || code === 'target_not_found') void refreshCatalog();
+    }
   };
   const savePrice = async (id: string) => {
     if (!isAdmin) { showToast(t.adminDenied); return; }
@@ -876,11 +923,50 @@ function App() {
     </header>
 
     <main key={tab} className={`main-content ${dir}${leaving ? ' leaving' : ''}`}>
-      {tab === 'games' && <section className="empty-hero panel">
-        <div className="hero-icon"><Gamepad2 size={29}/></div>
-        <span className="section-kicker">PLAYEROK</span>
-        <h1>{t.games}</h1><p>{t.gamesSub}</p>
-        <button className="primary-btn" onClick={() => go('market')}>{t.marketButton}</button>
+      {tab === 'games' && game !== 'upgrade' && <section className="games-page">
+        <div className="page-heading"><div><span className="eyebrow">PLAYEROK</span><h1>{tx('Игры', 'Games')}</h1></div><div className="heading-icon"><Gamepad2 size={22}/></div></div>
+        <button type="button" className="game-card" onClick={() => setGame('upgrade')}>
+          <span className="game-ico"><Rocket size={26}/></span>
+          <span className="game-text"><b>Upgrade</b><small>{tx('Поставьте свой NFT и улучшите его до более дорогого', 'Stake your NFT and upgrade it into a pricier one')}</small></span>
+          <ArrowRight size={18}/>
+        </button>
+      </section>}
+      {tab === 'games' && game === 'upgrade' && <section className="up-page">
+        <div className="up-head"><button type="button" className="up-back" aria-label={t.back} onClick={() => { setGame(null); closeUpgrade(); }}><ArrowLeft size={18}/></button><h1>Upgrade</h1></div>
+        <div className="up-wheel panel">
+          <svg viewBox="0 0 200 200" className="up-svg" aria-hidden="true">
+            <circle className="up-track" cx="100" cy="100" r="78"/>
+            <circle className="up-win" cx="100" cy="100" r="78" strokeDasharray={`${(shownChance / 100) * 490.09} 490.09`} transform="rotate(-90 100 100)"/>
+            <g className="up-needle" style={{ transform: `rotate(${up.angle}deg)`, transition: up.spinning ? 'transform 4.2s cubic-bezier(.12,.8,.15,1)' : 'none' }}><polygon points="100,34 91,10 109,10"/></g>
+          </svg>
+          <div className="up-center"><b>{shownChance ? `${shownChance.toFixed(2)}%` : '—'}</b><small>{tx('шанс', 'chance')}</small></div>
+        </div>
+        <div className="up-slots">
+          <button type="button" className={upStake ? 'up-slot filled' : 'up-slot'} onClick={() => setUp(o => ({ ...o, view: 'mine' }))}>
+            <small>{tx('Ваш NFT', 'Your NFT')}</small>
+            {upStake ? <><img src={upStake.image} alt=""/><b>{upStake.collection} #{upStake.number}</b><span>{upValue ? money(upValue) : '—'}</span></> : <i className="up-plus">+</i>}
+          </button>
+          <span className="up-mid"><ArrowRight size={18}/></span>
+          <button type="button" className={upTarget ? 'up-slot filled' : 'up-slot'} onClick={() => setUp(o => ({ ...o, view: 'market' }))}>
+            <small>{tx('Получите', 'You get')}</small>
+            {upTarget ? <><img src={upTarget.image} alt=""/><b>{upTarget.collection} #{upTarget.number}</b><span>{money(upTarget.price ?? 0)}</span></> : <i className="up-plus">+</i>}
+          </button>
+        </div>
+        {upStake && upValue === undefined && <p className="up-hint warn">{tx('Нет флора для этой коллекции в маркете', 'No floor price for this collection in the market')}</p>}
+        {upStake && upTarget && upValue !== undefined && upChance < 1 && <p className="up-hint warn">{tx('Шанс меньше 1%, выберите NFT подешевле', 'Chance is below 1%, choose a cheaper NFT')}</p>}
+        {up.msg && <p className="up-hint warn">{up.msg}</p>}
+        <button type="button" className="primary-btn up-go" disabled={!(upStake && upValue && upTarget && upChance >= 1) || up.busy} onClick={playUpgrade}><Rocket size={18}/>{up.busy ? '…' : tx('Апгрейд', 'Upgrade')}</button>
+        <div className="up-tabs">
+          <button type="button" className={up.view === 'mine' ? 'on' : ''} onClick={() => setUp(o => ({ ...o, view: 'mine' }))}>{tx('Мои NFT', 'My NFTs')} · {eligible.length}</button>
+          <button type="button" className={up.view === 'market' ? 'on' : ''} onClick={() => setUp(o => ({ ...o, view: 'market' }))}>{tx('Маркет', 'Market')} · {upTargets.length}</button>
+        </div>
+        {up.view === 'market' && <div className="chips up-mult">{[0, 2, 3, 5, 10].map(k => <button type="button" key={k} className={up.mult === k ? 'on' : ''} onClick={() => setUp(o => ({ ...o, mult: k }))}>{k === 0 ? tx('Все', 'All') : `x${k}`}</button>)}</div>}
+        {up.view === 'mine' ? (eligible.length === 0
+          ? <div className="personal-empty panel"><div className="personal-empty-icon"><Gift size={23}/></div><h3>{tx('Нет подарков для апгрейда', 'You have no gifts to upgrade')}</h3><button type="button" className="primary-btn" onClick={() => { setGame(null); go('gifts'); }}>{tx('Пополнить подарки', 'Deposit gifts')}</button></div>
+          : <div className="up-grid">{eligible.map(g => { const v = floorOf(g.collection); return <button key={g.id} type="button" className={up.giftId === g.id ? 'up-card sel' : 'up-card'} onClick={() => setUp(o => ({ ...o, giftId: g.id, targetId: null, view: 'market', msg: '' }))}><img src={g.image} alt="" loading="lazy"/><b>{g.collection} #{g.number}</b><small>{tx('Флор', 'Floor')}: {v ? money(v) : '—'}</small></button>; })}</div>)
+          : (upTargets.length === 0 ? <p className="up-hint">{tx('Нет подходящих NFT в маркете', 'No suitable NFTs in the market')}</p>
+          : <div className="up-grid">{upTargets.slice(0, 60).map(g => <button key={g.id} type="button" className={up.targetId === g.id ? 'up-card sel' : 'up-card'} onClick={() => setUp(o => ({ ...o, targetId: g.id, msg: '' }))}><img src={g.image} alt="" loading="lazy"/><b>{g.collection} #{g.number}</b><small>{money(g.price ?? 0)}</small>{upValue && g.price ? <em>{chanceOf(upValue, g.price).toFixed(2)}%</em> : null}</button>)}</div>)}
+        <p className="up-note">{tx('Цена вашего NFT равна флору его коллекции (минимальной цене в маркете). Шанс = флор ÷ цена выбранного NFT. Проигравший NFT остаётся у маркета, выигранный сразу попадает в «Мои подарки».', 'Your NFT is valued at its collection floor (the lowest market price). Chance = floor ÷ target price. A lost NFT stays with the market, a won one goes straight to My gifts.')}</p>
       </section>}
 
       {tab === 'market' && <section className="market-page">
@@ -1179,6 +1265,15 @@ function App() {
       <small>{tx('Валюта', 'Currency')}</small>
       <div className="chips">{(['RUB', 'USD', 'GRAM'] as Currency[]).map(c => <button type="button" key={c} className={currency === c ? 'on' : ''} onClick={() => changeCurrency(c)}>{c === 'RUB' ? '₽ RUB' : c === 'USD' ? '$ USD' : 'GRAM'}</button>)}</div>
       <button type="button" className="primary-btn" onClick={finishOnboarding}>{tx('Продолжить', 'Continue')}</button>
+    </div></div>}
+    {up.result && <div className="modal-back" onClick={closeUpgrade}><div className="modal-card up-result" role="dialog" onClick={e => e.stopPropagation()}>
+      <div className={up.result.win ? 'up-badge win' : 'up-badge lose'}>{up.result.win ? <Trophy size={26}/> : <X size={26}/>}</div>
+      <h3>{up.result.win ? tx('Вы выиграли!', 'You won!') : tx('Не повезло', 'Better luck next time')}</h3>
+      <img className="up-result-img" src={up.result.win ? up.result.target.image : up.result.stake.image} alt=""/>
+      <p><b>{(up.result.win ? up.result.target : up.result.stake).collection} #{(up.result.win ? up.result.target : up.result.stake).number}</b><br/>{up.result.win ? tx('Подарок уже в «Мои подарки»', 'The gift is now in My gifts') : tx('Ваш NFT остался у маркета', 'Your NFT stayed with the market')}</p>
+      <small>{tx('Шанс', 'Chance')} {up.result.chance}% · {tx('выпало', 'roll')} {up.result.roll.toFixed(2)}</small>
+      <button type="button" className="primary-btn" onClick={closeUpgrade}><Rocket size={16}/>{tx('Играть снова', 'Play again')}</button>
+      {up.result.win && <button type="button" className="primary-btn modal-alt" onClick={() => { closeUpgrade(); setGame(null); go('gifts'); }}>{tx('Мои подарки', 'My gifts')}</button>}
     </div></div>}
     {buyGift && <div className="modal-back" onClick={() => setBuyGift(null)}><div className="modal-card" role="dialog" onClick={e => e.stopPropagation()}>
       <button className="modal-x" aria-label="Close" onClick={() => setBuyGift(null)}><X size={16}/></button>

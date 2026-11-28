@@ -208,3 +208,59 @@ revoke all on function public.resolve_withdrawal(uuid, text) from public, anon, 
 grant execute on function public.create_withdrawal(text, text, text, numeric, numeric, text, text) to service_role;
 grant execute on function public.resolve_withdrawal(uuid, text) to service_role;
 notify pgrst, 'reload schema';
+
+-- ===== Upgrade game: stake your gift, win a pricier one from the market =====
+create table if not exists public.upgrade_games (
+  id uuid primary key default gen_random_uuid(),
+  telegram_id text not null check (telegram_id ~ '^[0-9]{1,15}$'),
+  stake_serial text not null,
+  stake_collection text not null,
+  stake_value numeric(14,2) not null,
+  target_serial text not null,
+  target_collection text not null,
+  target_price numeric(14,2) not null,
+  chance numeric(7,4) not null,
+  roll numeric(9,6) not null,
+  win boolean not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists upgrade_games_user_idx on public.upgrade_games (telegram_id, created_at desc);
+alter table public.upgrade_games enable row level security;
+revoke all on table public.upgrade_games from anon, authenticated;
+grant select, insert, update, delete on table public.upgrade_games to service_role;
+
+-- One transaction: locks both gifts, re-checks floor and price, moves the stake to the market and, on a win, gives the target to the player.
+create or replace function public.play_upgrade(
+  p_telegram_id text, p_gift_id uuid, p_target_id text, p_value numeric, p_target_price numeric, p_chance numeric, p_roll numeric, p_win boolean
+) returns public.upgrade_games language plpgsql as $$
+declare g public.user_gifts; t public.market_gifts; floor_price numeric; game public.upgrade_games; house_id text;
+begin
+  select * into g from public.user_gifts where id = p_gift_id and telegram_id = p_telegram_id for update;
+  if not found then raise exception 'gift_not_found'; end if;
+  if g.price_rub is not null then raise exception 'gift_listed'; end if;
+  select * into t from public.market_gifts where id = p_target_id and seller_id is null and price_rub is not null for update;
+  if not found then raise exception 'target_not_found'; end if;
+  select min(price_rub) into floor_price from public.market_gifts where lower(collection) = lower(g.collection) and price_rub is not null;
+  if floor_price is null then raise exception 'no_floor'; end if;
+  if abs(floor_price - p_value) > 0.01 or abs(t.price_rub - p_target_price) > 0.01 then raise exception 'price_changed'; end if;
+
+  insert into public.upgrade_games (telegram_id, stake_serial, stake_collection, stake_value, target_serial, target_collection, target_price, chance, roll, win)
+  values (p_telegram_id, g.serial, g.collection, p_value, coalesce(nullif(t.serial, ''), t.id), t.collection, p_target_price, p_chance, p_roll, p_win)
+  returning * into game;
+
+  delete from public.user_gifts where id = g.id;
+  house_id := regexp_replace(lower(g.serial), '[^a-z0-9_-]', '', 'g');
+  insert into public.market_gifts (id, collection, gift_number, model, model_rarity, backdrop, backdrop_rarity, symbol, symbol_rarity, image, source, serial, price_rub, seller_id)
+  values (house_id, g.collection, g.gift_number, g.model, g.model_rarity, g.backdrop, g.backdrop_rarity, g.symbol, g.symbol_rarity, g.image, g.source, g.serial, p_value, null)
+  on conflict (id) do update set price_rub = excluded.price_rub, seller_id = null;
+
+  if p_win then
+    delete from public.market_gifts where id = t.id;
+    insert into public.user_gifts (telegram_id, serial, collection, gift_number, model, model_rarity, backdrop, backdrop_rarity, symbol, symbol_rarity, image, source)
+    values (p_telegram_id, coalesce(nullif(t.serial, ''), t.id), t.collection, t.gift_number, t.model, t.model_rarity, t.backdrop, t.backdrop_rarity, t.symbol, t.symbol_rarity, t.image, t.source);
+  end if;
+  return game;
+end $$;
+revoke all on function public.play_upgrade(text, uuid, text, numeric, numeric, numeric, numeric, boolean) from public, anon, authenticated;
+grant execute on function public.play_upgrade(text, uuid, text, numeric, numeric, numeric, numeric, boolean) to service_role;
+notify pgrst, 'reload schema';
