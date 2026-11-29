@@ -3,6 +3,6 @@
     "api/router.ts": { "maxDuration": 30 }
   },
   "rewrites": [
-    { "source": "/api/:fn(admin-check|admin-stats|ban|buy|contract|crash|device|fair|floors|game|gift-lookup|history|manager|mygifts|profile|rates|stats|withdraw)", "destination": "/api/router?fn=:fn" }
+    { "source": "/api/:fn(admin-check|admin-stats|ban|buy|contract|crash|device|fair|floors|game|gift-lookup|history|img|manager|mygifts|profile|rates|stats|withdraw)", "destination": "/api/router?fn=:fn" }
   ]
 }

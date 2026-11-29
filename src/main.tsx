@@ -233,6 +233,7 @@ function openGift(url: string) {
 }
 
 type BanItem = { id: string; kind: 'user' | 'username' | 'ip' | 'device'; value: string; reason: string | null; by: string | null; at: number };
+type DeviceRecord = { telegramId: string; deviceId: string; label: string; ua: string; screen: string; lang: string; tz: string; username: string; ip: string; place: string; firstSeen: number; lastSeen: number; ips: { ip: string; at: number }[] };
 let onBanned: (() => void) | null = null;
 function getDeviceId(): string {
   try {
@@ -275,6 +276,24 @@ const HERO_POS = [
   { x: 88, y: 42, r: -6, s: 60, o: 0.95, b: 0 }
 ];
 const HERO_STEPS = ['x2', 'x5', 'x10'];
+
+const FRAGMENT_IMAGE = /^https:\/\/nft\.fragment\.com\/gift\/([a-z0-9]+-\d{1,9})\.(?:webp|(?:small|medium|large)\.jpg)$/i;
+function giftImageChain(src: string): string[] {
+  const m = src.match(FRAGMENT_IMAGE);
+  if (!m) return src ? [src] : [];
+  const gift = m[1].toLowerCase();
+  const base = `https://nft.fragment.com/gift/${gift}`;
+  return [`/api/img?g=${gift}&f=webp`, `${base}.webp`, `/api/img?g=${gift}&f=medium`, `${base}.medium.jpg`];
+}
+const GIFT_PLACEHOLDER = `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="22" fill="#7a8cc4" fill-opacity=".16"/><g fill="none" stroke="#7a8cc4" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" opacity=".9"><rect x="26" y="44" width="44" height="26" rx="4"/><path d="M26 54h44M48 44v26"/><path d="M48 44c-9 0-14-3-14-8s9-5 14 8c5-13 14-13 14-8s-5 8-14 8z"/></g></svg>')}`;
+type GiftImgProps = Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'> & { src: string };
+function GiftImg({ src, className, style, alt = '', ...rest }: GiftImgProps) {
+  const chain = useMemo(() => giftImageChain(src), [src]);
+  const [state, setState] = useState({ src, step: 0 });
+  const step = state.src === src ? state.step : 0;
+  const failed = step >= chain.length;
+  return <img {...rest} className={className} style={style} alt={alt} src={failed ? GIFT_PLACEHOLDER : chain[step]} referrerPolicy="no-referrer" decoding="async" onError={failed ? undefined : () => setState({ src, step: step + 1 })}/>;
+}
 
 function SlideToConfirm({ label, doneLabel, busy, disabled, onConfirm, icon }: { label: string; doneLabel: string; busy?: boolean; disabled?: boolean; onConfirm: () => void; icon?: React.ReactNode }) {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -400,6 +419,8 @@ function App() {
   const fxRef = useRef(fx);
   const [summary, setSummary] = useState<Record<string, number> | null>(null);
   const [userCard, setUserCard] = useState<Record<string, string | number> | null>(null);
+  const [devQuery, setDevQuery] = useState('');
+  const [devResult, setDevResult] = useState<{ by: 'user' | 'device'; query: string; items: DeviceRecord[] } | null>(null);
   const [cardId, setCardId] = useState('');
   const [game, setGame] = useState<'upgrade' | 'contract' | 'crash' | null>(() => { const g = new URLSearchParams(window.location.search).get('game'); return g === 'upgrade' || g === 'contract' || g === 'crash' ? g : null; });
   const [turboMode, setTurboMode] = useState(false);
@@ -805,6 +826,19 @@ function App() {
     const text = `${g.collection} #${g.number}${g.price != null ? ` — ${money(g.price)}` : ''}`;
     openGift(`https://t.me/share/url?url=${encodeURIComponent(`${botUrl}?start=g_${g.id}`)}&text=${encodeURIComponent(text)}`);
   };
+  const findDevices = async () => {
+    const query = devQuery.trim();
+    if (!isAdmin || !query) return;
+    try {
+      const d = await adminPost<{ by: 'user' | 'device'; items: DeviceRecord[] }>('/api/device', { action: 'lookup', query });
+      setDevResult({ by: d.by, query, items: d.items });
+    } catch (error) { showToast(error instanceof Error ? error.message : 'Error'); }
+  };
+  const copyText = (value: string) => {
+    const done = () => showToast(tx('Скопировано', 'Copied'));
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(value).then(done).catch(() => showToast(value));
+    else showToast(value);
+  };
   const findUser = async () => {
     if (!isAdmin || !cardId) return;
     try {
@@ -1205,10 +1239,10 @@ function App() {
 
     <main key={tab} className={`main-content ${dir}${leaving ? ' leaving' : ''}`}>
       {tab === 'games' && game === null && <section className="games-page">
-        <div className="page-heading"><div><span className="eyebrow">PLAYEROK</span><h1>{tx('Игры', 'Games')}</h1></div><div className="heading-icon"><Gamepad2 size={22}/></div></div>
+        <div className="page-heading"><div><span className="eyebrow">PLAYEROK</span><h1>{tx('Игры', 'Games')}</h1></div><div className="balance-chip" role="status" aria-label={tx('Баланс', 'Balance')}><i><Wallet size={15}/></i>{money(stats.balance)}</div></div>
         <button type="button" className="game-hero" onClick={() => setGame('upgrade')}>
           <span className="gh-bg" aria-hidden="true">
-            {heroGifts.map((g, i) => { const c = HERO_POS[i]; return <img key={g.id} className="gh-gift" src={g.image} alt="" loading="lazy" style={{ left: `${c.x}%`, top: `${c.y}%`, width: c.s, height: c.s, opacity: c.o, filter: c.b ? `blur(${c.b}px)` : undefined, '--r': `${c.r}deg`, '--d': `${i * 0.7}s` } as React.CSSProperties}/>; })}
+            {heroGifts.map((g, i) => { const c = HERO_POS[i]; return <GiftImg key={g.id} className="gh-gift" src={g.image} alt="" loading="lazy" style={{ left: `${c.x}%`, top: `${c.y}%`, width: c.s, height: c.s, opacity: c.o, filter: c.b ? `blur(${c.b}px)` : undefined, '--r': `${c.r}deg`, '--d': `${i * 0.7}s` } as React.CSSProperties}/>; })}
             {heroGifts.length < 3 && <><Gem className="gh-fallback a" size={64}/><Gem className="gh-fallback b" size={44}/></>}
           </span>
           <span className="gh-shade" aria-hidden="true"/>
@@ -1223,9 +1257,17 @@ function App() {
             <span className="gh-cta"><Zap size={14}/>{tx('Играть', 'Play')}<ArrowRight size={14}/></span>
           </span>
         </button>
-        <button type="button" className="game-mini" onClick={() => setGame('contract')}><span className="game-ico"><Layers size={24}/></span><span className="game-text"><b>{tx('Контракт', 'Contract')}</b><small>{tx('Обменяйте 3–10 своих NFT на один случайный', 'Swap 3–10 of your NFTs for one random reward')}</small></span><ArrowRight size={18}/></button>
-        <button type="button" className="game-mini" onClick={() => setGame('crash')}><span className="game-ico crash"><TrendingUp size={24}/></span><span className="game-text"><b>Crash</b><small>{tx('Множитель растёт, успейте забрать выигрыш до краха', 'The multiplier grows, cash out before it crashes')}</small></span><ArrowRight size={18}/></button>
-        <button type="button" className="fair-link" onClick={() => openFair()}><ShieldCheck size={16}/>{tx('Честная игра · Provably Fair', 'Provably Fair')}</button>
+        <div className="game-grid">
+          <button type="button" className="game-tile contract" onClick={() => setGame('contract')}>
+            <span className="gt-top"><span className="game-ico"><Layers size={22}/></span><span className="gt-go"><ArrowUpRight size={16}/></span></span>
+            <span className="game-text"><b>{tx('Контракт', 'Contract')}</b><small>{tx('Обменяйте 3–10 своих NFT на один случайный', 'Swap 3–10 of your NFTs for one random reward')}</small></span>
+          </button>
+          <button type="button" className="game-tile crash" onClick={() => setGame('crash')}>
+            <span className="gt-top"><span className="game-ico"><TrendingUp size={22}/></span><span className="gt-go"><ArrowUpRight size={16}/></span></span>
+            <span className="game-text"><b>Crash</b><small>{tx('Множитель растёт, успейте забрать выигрыш до краха', 'The multiplier grows, cash out before it crashes')}</small></span>
+          </button>
+        </div>
+        <button type="button" className="fair-link" onClick={() => openFair()}><span className="fl-ico"><ShieldCheck size={17}/></span><span className="fl-text">{tx('Честная игра · Provably Fair', 'Provably Fair')}</span><ChevronRight size={17}/></button>
       </section>}
       {tab === 'games' && game === 'upgrade' && <section className="up-page">
         <div className="up-head"><button type="button" className="up-back" aria-label={t.back} onClick={() => { setGame(null); closeUpgrade(); }}><ArrowLeft size={18}/></button><h1>Upgrade</h1><button type="button" className="up-back fair-mini" aria-label="Provably fair" onClick={() => openFair({ game: 'upgrade' })}><ShieldCheck size={18}/></button><button type="button" className={`up-turbo${turboMode ? " active" : ""}`} onClick={() => setTurboMode(v => !v)}><Zap size={15}/>{tx("Турбо", "Turbo")} · 1.5s</button></div>
@@ -1243,12 +1285,12 @@ function App() {
         <div className="up-slots">
           <button type="button" className={upStake ? 'up-slot filled' : 'up-slot'} onClick={() => setUp(o => ({ ...o, view: 'mine' }))}>
             <small>{tx('Ваш NFT', 'Your NFT')}</small>
-            {upStake ? <><img src={upStake.image} alt=""/><b>{upStake.collection} #{upStake.number}</b><span>{upValue ? money(upValue) : '—'}</span>{upInfo && <i className={`up-tag ${upInfo.source}`}>{upInfo.source === 'fragment' ? 'Fragment' : upInfo.source === 'tonnel' ? 'Tonnel' : 'Playerok'}</i>}</> : <i className="up-plus">+</i>}
+            {upStake ? <><GiftImg src={upStake.image}/><b>{upStake.collection} #{upStake.number}</b><span>{upValue ? money(upValue) : '—'}</span>{upInfo && <i className={`up-tag ${upInfo.source}`}>{upInfo.source === 'fragment' ? 'Fragment' : upInfo.source === 'tonnel' ? 'Tonnel' : 'Playerok'}</i>}</> : <i className="up-plus">+</i>}
           </button>
           <span className="up-mid"><ArrowRight size={18}/></span>
           <button type="button" className={upTarget ? 'up-slot filled' : 'up-slot'} onClick={() => setUp(o => ({ ...o, view: 'market' }))}>
             <small>{tx('Получите', 'You get')}</small>
-            {upTarget ? <><img src={upTarget.image} alt=""/><b>{upTarget.collection} #{upTarget.number}</b><span>{money(upTarget.price ?? 0)}</span></> : <i className="up-plus">+</i>}
+            {upTarget ? <><GiftImg src={upTarget.image}/><b>{upTarget.collection} #{upTarget.number}</b><span>{money(upTarget.price ?? 0)}</span></> : <i className="up-plus">+</i>}
           </button>
         </div>
         {upStake && upInfo && <p className="up-floor"><i className={`up-live ${upInfo.source}`}/>{upInfo.source === 'market' ? tx('Флор маркета Playerok', 'Playerok market floor') : upInfo.source === 'fragment' ? tx('Флор Fragment', 'Fragment floor') : upInfo.source === 'tonnel' ? tx('Флор Tonnel', 'Tonnel floor') : tx('Флор рынка', 'Market floor')}: <b>{money(upInfo.rub)}</b>{upInfo.gram ? <> · {fmtCur(upInfo.gram, 'GRAM')}</> : null} · {agoText(upInfo.updatedAt)}</p>}
@@ -1263,9 +1305,9 @@ function App() {
         {up.view === 'market' && <div className="chips up-mult">{[0, 2, 3, 5, 10].map(k => <button type="button" key={k} className={up.mult === k ? 'on' : ''} onClick={() => setUp(o => ({ ...o, mult: k }))}>{k === 0 ? tx('Все', 'All') : `x${k}`}</button>)}</div>}
         {up.view === 'mine' ? (eligible.length === 0
           ? <div className="personal-empty panel"><div className="personal-empty-icon"><Gift size={23}/></div><h3>{tx('Нет подарков для апгрейда', 'You have no gifts to upgrade')}</h3><button type="button" className="primary-btn" onClick={() => { setGame(null); go('gifts'); }}>{tx('Пополнить подарки', 'Deposit gifts')}</button></div>
-          : <div className="up-grid">{eligible.map(g => { const v = floorOf(g.collection); return <button key={g.id} type="button" className={up.giftId === g.id ? 'up-card sel' : 'up-card'} onClick={() => setUp(o => ({ ...o, giftId: g.id, targetId: null, view: 'market', msg: '' }))}><img src={g.image} alt="" loading="lazy"/><b>{g.collection} #{g.number}</b><small>{tx('Флор', 'Floor')}: {v ? money(v) : '—'}</small></button>; })}</div>)
+          : <div className="up-grid">{eligible.map(g => { const v = floorOf(g.collection); return <button key={g.id} type="button" className={up.giftId === g.id ? 'up-card sel' : 'up-card'} onClick={() => setUp(o => ({ ...o, giftId: g.id, targetId: null, view: 'market', msg: '' }))}><GiftImg src={g.image} loading="lazy"/><b>{g.collection} #{g.number}</b><small>{tx('Флор', 'Floor')}: {v ? money(v) : '—'}</small></button>; })}</div>)
           : (upTargets.length === 0 ? <p className="up-hint">{tx('Нет подходящих NFT в маркете', 'No suitable NFTs in the market')}</p>
-          : <div className="up-grid">{upTargets.slice(0, 60).map(g => <button key={g.id} type="button" className={up.targetId === g.id ? 'up-card sel' : 'up-card'} onClick={() => setUp(o => ({ ...o, targetId: g.id, msg: '' }))}><img src={g.image} alt="" loading="lazy"/><b>{g.collection} #{g.number}</b><small>{money(g.price ?? 0)}</small>{upValue && g.price ? <em className={`c-${tier(chanceOf(upValue, g.price))}`}>{chanceOf(upValue, g.price).toFixed(2)}%</em> : null}</button>)}</div>)}
+          : <div className="up-grid">{upTargets.slice(0, 60).map(g => <button key={g.id} type="button" className={up.targetId === g.id ? 'up-card sel' : 'up-card'} onClick={() => setUp(o => ({ ...o, targetId: g.id, msg: '' }))}><GiftImg src={g.image} loading="lazy"/><b>{g.collection} #{g.number}</b><small>{money(g.price ?? 0)}</small>{upValue && g.price ? <em className={`c-${tier(chanceOf(upValue, g.price))}`}>{chanceOf(upValue, g.price).toFixed(2)}%</em> : null}</button>)}</div>)}
         <p className="up-note">{tx('Цена вашего NFT равна актуальному флору его коллекции на рынке (самая низкая цена в продаже). Шанс = флор ÷ цена выбранного NFT. Проигравший NFT остаётся у маркета, выигранный сразу попадает в «Мои подарки».', 'Your NFT is valued at the live market floor of its collection (the lowest listed price). Chance = floor ÷ target price. A lost NFT stays with the market, a won one goes straight to My gifts.')}</p>
       </section>}
       {tab === 'games' && game === 'crash' && <section className="cr-page">
@@ -1308,12 +1350,12 @@ function App() {
           <div><small>{tx('Бюджет (−5%)', 'Budget (−5%)')}</small><b>{ctMissing || !ctGifts.length ? '—' : money(ctBudget)}</b></div>
         </div>
         <p className="up-hint">{ctPool.length ? `${tx('Возможных наград', 'Possible rewards')}: ${ctPool.length} · ${money(ctPool[0].price ?? 0)} – ${money(ctPool[ctPool.length - 1].price ?? 0)}` : ctGifts.length >= 3 && !ctMissing ? tx('Нет подходящих наград, добавьте ещё NFT', 'No suitable rewards, add more NFTs') : tx('Выберите минимум 3 NFT', 'Select at least 3 NFTs')}</p>
-        {ctPool.length > 0 && <div className="ct-preview">{ctPool.slice(0, 10).map(g => <img key={g.id} src={g.image} alt="" loading="lazy"/>)}</div>}
+        {ctPool.length > 0 && <div className="ct-preview">{ctPool.slice(0, 10).map(g => <GiftImg key={g.id} src={g.image} loading="lazy"/>)}</div>}
         {ct.msg && <p className="up-hint warn">{ct.msg}</p>}
         <button type="button" className="primary-btn up-go ready" disabled={ct.busy || ctGifts.length < 3 || ctMissing || !ctPool.length} onClick={playContract}><Layers size={18}/>{ct.busy ? '…' : tx('Подписать контракт', 'Sign contract')}</button>
         {eligible.length === 0
           ? <div className="personal-empty panel"><div className="personal-empty-icon"><Gift size={23}/></div><h3>{tx('Нет подарков для контракта', 'You have no gifts for a contract')}</h3><button type="button" className="primary-btn" onClick={() => { setGame(null); go('gifts'); }}>{tx('Пополнить подарки', 'Deposit gifts')}</button></div>
-          : <div className="up-grid">{eligible.map(g => { const v = floorOf(g.collection); const on = ct.ids.includes(g.id); return <button key={g.id} type="button" className={on ? 'up-card sel' : 'up-card'} onClick={() => setCt(o => ({ ...o, msg: '', ids: on ? o.ids.filter(x => x !== g.id) : o.ids.length < 10 ? [...o.ids, g.id] : o.ids }))}><img src={g.image} alt="" loading="lazy"/><b>{g.collection} #{g.number}</b><small>{tx('Флор', 'Floor')}: {v ? money(v) : '—'}</small>{on && <em>✓</em>}</button>; })}</div>}
+          : <div className="up-grid">{eligible.map(g => { const v = floorOf(g.collection); const on = ct.ids.includes(g.id); return <button key={g.id} type="button" className={on ? 'up-card sel' : 'up-card'} onClick={() => setCt(o => ({ ...o, msg: '', ids: on ? o.ids.filter(x => x !== g.id) : o.ids.length < 10 ? [...o.ids, g.id] : o.ids }))}><GiftImg src={g.image} loading="lazy"/><b>{g.collection} #{g.number}</b><small>{tx('Флор', 'Floor')}: {v ? money(v) : '—'}</small>{on && <em>✓</em>}</button>; })}</div>}
         <p className="up-note">{tx('Ваши NFT оцениваются по флору. Из подходящих наград маркета (от 40% до 100% бюджета) честным числом выбирается одна. Отданные NFT уходят в маркет, награда сразу попадает в «Мои подарки».', 'Your NFTs are valued at floor. One reward from the market (40% to 100% of the budget) is picked by a provably fair number. Your NFTs go to the market, the reward goes straight to My gifts.')}</p>
       </section>}
 
@@ -1356,7 +1398,7 @@ function App() {
           </div>
           <div className="gift-grid">
             {filtered.map(g => <article className="gift-card" key={g.id} role="button" tabIndex={0} onClick={() => openGift(g.source)} onKeyDown={e => { if (e.key === 'Enter') openGift(g.source); }}>
-              <div className="gift-art"><img src={g.image} alt={`${g.collection} #${g.number}`} loading="lazy" onError={e => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement?.classList.add('image-error'); }}/>
+              <div className="gift-art"><GiftImg src={g.image} alt={`${g.collection} #${g.number}`} loading="lazy"/>
                 <span className="serial-ribbon">#{g.number.toLocaleString('en-US')}</span>
               </div>
               <div className="gift-info">
@@ -1388,7 +1430,7 @@ function App() {
             <a className="primary-btn" href={manager.url} target="_blank" rel="noreferrer"><UserRound size={16}/>{tx('Отправить подарок', 'Send a gift')} @{manager.username}</a>
           </div>
           {myGifts.length === 0 ? <div className="personal-empty panel"><div className="personal-empty-icon"><Gift size={23}/></div><h3>{t.noPersonalGifts}</h3></div> : <div className="mg-grid">{myGifts.map(g => <article className="mg-card" key={g.id}>
-            <button type="button" className="mg-art" onClick={() => openGift(g.source)}><img src={g.image} alt={`${g.collection} #${g.number}`} loading="lazy"/>{g.price != null && <span className="mg-badge">{tx('В продаже', 'For sale')} · {money(g.price)}</span>}</button>
+            <button type="button" className="mg-art" onClick={() => openGift(g.source)}><GiftImg src={g.image} alt={`${g.collection} #${g.number}`} loading="lazy"/>{g.price != null && <span className="mg-badge">{tx('В продаже', 'For sale')} · {money(g.price)}</span>}</button>
             <div className="mg-info"><b>{g.collection} #{g.number}</b><small>{g.model} · {g.backdrop}</small></div>
             {sell?.id === g.id ? <div className="mg-sell"><input type="number" inputMode="decimal" min="0" autoFocus value={sell.price} onChange={e => setSell({ id: g.id, price: e.target.value })} placeholder={tx('Цена, ₽', 'Price, ₽')}/><button type="button" className="buy-btn" onClick={() => listMine(g.id)}>{tx('Выставить', 'List')}</button><button type="button" className="mg-x" aria-label="Cancel" onClick={() => setSell(null)}><X size={15}/></button></div>
               : <div className="mg-actions"><button type="button" className="buy-btn" onClick={() => setSell({ id: g.id, price: g.price != null ? String(g.price) : '' })}>{g.price != null ? (tx('Изменить цену', 'Change price')) : (tx('Выставить на продажу', 'List for sale'))}</button>{g.price != null && <button type="button" className="mg-ghost" onClick={() => unlistMine(g.id)}>{tx('Снять', 'Remove')}</button>}</div>}
@@ -1510,7 +1552,7 @@ function App() {
         <section className="admin-list panel">
           <div className="admin-list-title"><h2>{t.catalogList}</h2><span className="count-pill">{catalog.length}</span></div>
           <div className="admin-tools"><button onClick={exportCatalog}><Upload size={15}/>Export JSON</button><label className="import-button"><ImagePlus size={15}/>Import JSON<input type="file" accept="application/json,.json" onChange={e => { importCatalog(e.target.files?.[0]); e.currentTarget.value = ''; }}/></label></div>
-          {catalog.map(g => <div className="admin-gift-row" key={g.id}><img src={g.image} alt=""/><span><b>{g.collection} #{g.number}</b><small>{g.model} · {g.backdrop} · {g.symbol}</small><span className="price-edit"><input type="number" min="0" step="any" placeholder={tx('Цена ₽', 'Price ₽')} value={priceEdits[g.id] ?? (g.price ?? '')} onChange={e => setPriceEdits(old => ({ ...old, [g.id]: e.target.value }))}/><button type="button" aria-label="Save price" onClick={() => savePrice(g.id)}><CheckCircle2 size={15}/></button></span></span><button aria-label={`${t.delete} ${g.collection} ${g.number}`} onClick={() => deleteGift(g.id)}><Trash2 size={16}/></button></div>)}
+          {catalog.map(g => <div className="admin-gift-row" key={g.id}><GiftImg src={g.image}/><span><b>{g.collection} #{g.number}</b><small>{g.model} · {g.backdrop} · {g.symbol}</small><span className="price-edit"><input type="number" min="0" step="any" placeholder={tx('Цена ₽', 'Price ₽')} value={priceEdits[g.id] ?? (g.price ?? '')} onChange={e => setPriceEdits(old => ({ ...old, [g.id]: e.target.value }))}/><button type="button" aria-label="Save price" onClick={() => savePrice(g.id)}><CheckCircle2 size={15}/></button></span></span><button aria-label={`${t.delete} ${g.collection} ${g.number}`} onClick={() => deleteGift(g.id)}><Trash2 size={16}/></button></div>)}
         </section>
         <section className="admin-form panel">
           <h2><X size={19}/>{tx('Баны', 'Bans')}</h2>
@@ -1547,6 +1589,27 @@ function App() {
             [tx('Подарков', 'Gifts'), fmt(Number(userCard.gifts))], [tx('В продаже', 'Listed'), fmt(Number(userCard.listed))], [tx('Записей истории', 'History rows'), fmt(Number(userCard.history))], [tx('Устройство', 'Device'), String(userCard.lastDevice || '—')]
           ] as [string, string][]).map(([k, v]) => <div key={k}><small>{k}</small><b>{v}</b></div>)}</div>}
           {userCard && <p className="admin-hint">{tx('ID подставлен во все формы ниже.', 'ID was filled into the forms below.')}</p>}
+        </section>
+        <section className="admin-form panel">
+          <h2><Search size={19}/>{tx('Устройства и IP', 'Devices and IPs')}</h2>
+          <label>{tx('Telegram ID или ID устройства', 'Telegram ID or device ID')}<input value={devQuery} onChange={e => setDevQuery(e.target.value.trim())} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void findDevices(); } }} placeholder="123456789"/></label>
+          <button type="button" className="primary-btn admin-submit" onClick={findDevices}><Search size={17}/>{tx('Найти', 'Find')}</button>
+          {devResult && (devResult.items.length === 0
+            ? <p className="admin-hint">{tx('Ничего не найдено.', 'Nothing found.')}</p>
+            : <div className="dev-list">
+              {devResult.by === 'device' && <p className="admin-hint">{tx('Пользователей на этом устройстве', 'Users on this device')}: {new Set(devResult.items.map(d => d.telegramId)).size}</p>}
+              {devResult.items.map(d => <div className="dev-card" key={`${d.telegramId}-${d.deviceId}`}>
+                <div className="dev-head"><b>{d.label || tx('Устройство', 'Device')}</b><small>{dt(d.lastSeen)}</small></div>
+                <dl className="dev-rows">
+                  <div><dt>Telegram ID</dt><dd><code>{d.telegramId}</code>{d.username ? ` · @${d.username}` : ''}</dd></div>
+                  <div><dt>{tx('ID устройства', 'Device ID')}</dt><dd><code>{d.deviceId}</code><button type="button" className="dev-copy" aria-label={tx('Скопировать ID устройства', 'Copy device ID')} onClick={() => copyText(d.deviceId)}><Check size={13}/></button></dd></div>
+                  <div><dt>{tx('Последний IP', 'Last IP')}</dt><dd><code>{d.ip || '—'}</code>{d.place ? ` · ${d.place}` : ''}</dd></div>
+                  <div><dt>{tx('Первый вход', 'First seen')}</dt><dd>{dt(d.firstSeen)}</dd></div>
+                  {(d.screen || d.lang || d.tz) && <div><dt>{tx('Экран и язык', 'Screen and language')}</dt><dd>{[d.screen, d.lang, d.tz].filter(Boolean).join(' · ')}</dd></div>}
+                  {d.ips.length > 0 && <div><dt>{tx('История IP', 'IP history')}</dt><dd className="dev-ips">{[...d.ips].reverse().map(i => <span key={`${i.ip}-${i.at}`}><code>{i.ip}</code><small>{dt(i.at)}</small></span>)}</dd></div>}
+                </dl>
+              </div>)}
+            </div>)}
         </section>
         <form className="admin-form panel review-admin-form" onSubmit={addUserGifts}>
           <h2><Gift size={19}/>{tx('Зачислить подарок пользователю', 'Credit a gift to a user')}</h2>
@@ -1628,7 +1691,7 @@ function App() {
       {up.result.win && <div className="confetti" aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <span key={i} style={{ '--i': i } as React.CSSProperties}/>)}</div>}
       <div className={up.result.win ? 'up-badge win' : 'up-badge lose'}>{up.result.win ? <Trophy size={26}/> : <X size={26}/>}</div>
       <h3>{up.result.win ? tx('Вы выиграли!', 'You won!') : tx('Не повезло', 'Better luck next time')}</h3>
-      <img className="up-result-img" src={up.result.win ? up.result.target.image : up.result.stake.image} alt=""/>
+      <GiftImg className="up-result-img" src={up.result.win ? up.result.target.image : up.result.stake.image}/>
       <p><b>{(up.result.win ? up.result.target : up.result.stake).collection} #{(up.result.win ? up.result.target : up.result.stake).number}</b><br/>{up.result.win ? tx('Подарок уже в «Мои подарки»', 'The gift is now in My gifts') : tx('Ваш NFT остался у маркета', 'Your NFT stayed with the market')}</p>
       <small>{tx('Шанс', 'Chance')} {up.result.chance}% · {tx('выпало', 'roll')} {up.result.roll.toFixed(2)}</small>
       <button type="button" className="primary-btn" onClick={closeUpgrade}><Rocket size={16}/>{tx('Играть снова', 'Play again')}</button>
@@ -1636,7 +1699,7 @@ function App() {
     </div></div>}
     {confirmBuy && <div className="modal-back" onClick={() => !buying && setConfirmBuy(null)}><div className="modal-card buy-confirm" role="dialog" onClick={e => e.stopPropagation()}>
       <button className="modal-x" aria-label="Close" disabled={buying} onClick={() => setConfirmBuy(null)}><X size={16}/></button>
-      <div className="buy-art"><img src={confirmBuy.image} alt=""/></div>
+      <div className="buy-art"><GiftImg src={confirmBuy.image}/></div>
       <h3>{confirmBuy.collection} #{confirmBuy.number}</h3>
       <dl className="buy-lines">
         <div><dt>{tx('Цена', 'Price')}</dt><dd>{money(confirmBuy.price ?? 0)}</dd></div>
@@ -1650,7 +1713,7 @@ function App() {
     {ct.result && <div className="modal-back" onClick={() => setCt(o => ({ ...o, result: null }))}><div className="modal-card up-result" role="dialog" onClick={e => e.stopPropagation()}>
       <div className="up-badge win"><Layers size={26}/></div>
       <h3>{tx('Контракт выполнен', 'Contract completed')}</h3>
-      <img className="up-result-img" src={ct.result.target.image} alt=""/>
+      <GiftImg className="up-result-img" src={ct.result.target.image}/>
       <p><b>{ct.result.target.collection} #{ct.result.target.number}</b><br/>{tx('Подарок уже в «Мои подарки»', 'The gift is now in My gifts')}</p>
       <small>{tx('Отдано', 'Given')} {money(ct.result.total)} · {tx('получено', 'received')} {money(ct.result.targetPrice)}</small>
       <small>{tx('Пул наград', 'Reward pool')}: {ct.result.pool.count} · #{ct.result.fair.nonce} · {ct.result.fair.hash?.slice(0, 10)}…</small>

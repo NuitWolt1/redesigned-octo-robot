@@ -84,3 +84,13 @@ Set the environment variables in `.env.local` for local Vercel dev/functions, or
 - Public users cannot write directly to the Supabase tables; RLS is enabled and `anon`/`authenticated` table privileges are revoked.
 - All mutations pass through Vercel API functions, verify Telegram's signed `initData`, and check the fixed admin ID allowlist.
 - Supabase secret key and Telegram bot token must remain in Vercel Environment Variables only.
+
+## Device log and lookup
+
+- Every Mini App open sends the device ID to `POST /api/device`. A new device triggers a Telegram alert to the log chats; the alert now includes the device ID.
+- Each device row keeps its last IP, location, last-seen time and an IP history (up to 20 entries) inside `user_devices.info`. No schema change is required.
+- Administrators can look up devices by Telegram ID or by device ID in **Profile → Admin panel → Devices and IPs**. The same lookup is available to the bot: `POST /api/device` with `{"action":"lookup","query":"<telegram id or device id>"}` and the `x-bot-auth` header.
+
+## Gift images
+
+Gift images load through `GET /api/img?g=<slug>-<number>&f=webp|small|medium|large`, which fetches from `nft.fragment.com` on the server and caches the result. If that fails, the app tries the direct Fragment URL, then a smaller JPEG, then shows a neutral placeholder.
