@@ -30,7 +30,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const info = (body.info && typeof body.info === 'object' ? body.info : {}) as Record<string, unknown>;
     const ua = short(req.headers['user-agent'], 300);
     const label = describe(ua, short(info.platform, 20));
-    await databaseRequest<unknown[]>('user_devices', new URLSearchParams({ select: 'device_id' }), 'POST', { telegram_id: user.id, device_id: deviceId, info: { label, ua, screen: short(info.screen, 20), lang: short(info.lang, 20), tz: short(info.tz, 40), version: short(info.version, 10) } });
+    await databaseRequest<unknown[]>('user_devices', new URLSearchParams({ select: 'device_id' }), 'POST', { telegram_id: user.id, device_id: deviceId, info: { label, ua, screen: short(info.screen, 20), lang: short(info.lang, 20), tz: short(info.tz, 40), version: short(info.version, 10), ip: short(String(req.headers['x-forwarded-for'] || '').split(',')[0], 45), username: (() => { try { return String(JSON.parse(new URLSearchParams(initData).get('user') || '{}').username || '').toLowerCase().slice(0, 32); } catch { return ''; } })() } });
     if (known.length >= 10) return res.status(200).json({ ok: true, isNew: true, notified: false });
 
     let tgUser: { first_name?: string; last_name?: string; username?: string } = {};

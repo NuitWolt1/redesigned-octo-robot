@@ -12,7 +12,7 @@ function getConfig() {
 }
 
 export async function databaseRequest<T>(
-  table: 'market_gifts' | 'reviews' | 'user_stats' | 'user_devices' | 'user_history' | 'app_settings' | 'user_gifts' | 'user_profile' | 'withdrawals' | 'rpc/create_withdrawal' | 'rpc/resolve_withdrawal' | 'upgrade_games' | 'rpc/play_upgrade' | 'collection_floors' | 'rpc/buy_market_gift',
+  table: 'market_gifts' | 'reviews' | 'user_stats' | 'user_devices' | 'user_history' | 'app_settings' | 'user_gifts' | 'user_profile' | 'withdrawals' | 'rpc/create_withdrawal' | 'rpc/resolve_withdrawal' | 'upgrade_games' | 'rpc/play_upgrade' | 'collection_floors' | 'rpc/buy_market_gift' | 'fair_seeds' | 'fair_history' | 'game_history' | 'crash_rounds' | 'rpc/fair_take' | 'rpc/fair_rotate' | 'rpc/crash_bet' | 'rpc/crash_finish' | 'rpc/play_contract' | 'bans',
   query: URLSearchParams,
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   payload?: unknown,
@@ -47,7 +47,7 @@ export async function databaseRequest<T>(
     // Do not leak credentials or raw database details to public clients.
     console.error(`Supabase request failed (${table}, ${method}):`, response.status, parsed);
     const code = parsed && typeof parsed === 'object' && 'message' in parsed ? String((parsed as { message: unknown }).message) : '';
-    if (/^(insufficient_funds|already_resolved|not_found|bad_status|gift_not_found|gift_listed|target_not_found|no_floor|price_changed|gift_unavailable|own_gift)$/.test(code)) throw new Error(code);
+    if (/^(insufficient_funds|already_resolved|not_found|bad_status|gift_not_found|gift_listed|target_not_found|no_floor|price_changed|gift_unavailable|own_gift|round_closed|bad_selection)$/.test(code)) throw new Error(code);
     throw new Error(`Database request failed (${response.status}).`);
   }
   return parsed as T;

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState, useRef } from 'react';
 import {
   createRoot } from 'react-dom/client';
 import {
-  Gamepad2, Gift, LockKeyhole, Sparkles, UserRound, Search, ChevronDown, Gem, TrendingUp, Activity, Wallet, ShoppingBag, ArrowUpRight, X, ExternalLink, ShieldCheck, Moon, Sun, ArrowLeft, Plus, Trash2, ImagePlus, CheckCircle2, Upload, UserRoundCheck, Globe2, MessageSquare, Star, CreditCard, Phone, Banknote, RefreshCw, SlidersHorizontal, Share2, Rocket, Trophy, ArrowRight, ChevronRight, Check, Zap
+  Gamepad2, Gift, LockKeyhole, Sparkles, UserRound, Search, ChevronDown, Gem, TrendingUp, Activity, Wallet, ShoppingBag, ArrowUpRight, X, ExternalLink, ShieldCheck, Moon, Sun, ArrowLeft, Plus, Trash2, ImagePlus, CheckCircle2, Upload, UserRoundCheck, Globe2, MessageSquare, Star, CreditCard, Phone, Banknote, RefreshCw, SlidersHorizontal, Share2, Rocket, Trophy, ArrowRight, ChevronRight, Check, Zap, Layers
 } from 'lucide-react';
 import './style.css';
 import './design.css';
@@ -14,7 +14,13 @@ type Currency = 'RUB' | 'USD' | 'GRAM';
 type WdCur = 'RUB' | 'GRAM' | 'USDT';
 type ProfileData = { currency?: string; language?: string; rubCard?: string; rubCardBank?: string; rubPhone?: string; rubBank?: string; tonWallet?: string };
 type UpgradeBrief = { collection: string; number: number; model: string; backdrop: string; symbol: string; image: string; source: string };
-type UpgradeResult = { win: boolean; roll: number; chance: number; value: number; targetPrice: number; floorSource?: string; stake: UpgradeBrief; target: UpgradeBrief };
+type FairInfo = { hash: string | null; clientSeed: string | null; nonce: number | null };
+type ContractResult = { total: number; budget: number; targetPrice: number; pool: { count: number; min: number; max: number }; index: number; target: UpgradeBrief; stakes: UpgradeBrief[]; fair: FairInfo };
+type CrashFinished = { status: 'cashed' | 'crashed'; multiplier: number; payout: number; bet: number; crashPoint: number; fair: FairInfo };
+type CrashState = { active?: { id: string; bet: number; startedAt: number; serverNow: number } | null; finished?: CrashFinished; balance: number };
+type FairState = { hash: string; clientSeed: string; nonce: number; since: number; revealed: { hash: string; serverSeed: string; clientSeed: string; games: number; at: number }[] };
+type GameLogItem = { id: string; game: 'upgrade' | 'crash' | 'contract'; win: boolean; stake: number; payout: number; detail: Record<string, unknown>; at: number; fair: { hash: string; clientSeed: string | null; nonce: number | null; serverSeed: string | null } | null };
+type UpgradeResult = { win: boolean; fair?: FairInfo; roll: number; chance: number; value: number; targetPrice: number; floorSource?: string; stake: UpgradeBrief; target: UpgradeBrief };
 type FloorInfo = { collection: string; rub: number; gram: number | null; source: 'market' | 'fragment' | 'tonnel'; updatedAt: number };
 type BuyStats = { balance: number; spent: number; purchases: number; frozen: number };
 type Withdrawal = { id: string; telegramId?: string; method: 'card' | 'sbp' | 'ton'; currency: WdCur; amount: number; amountRub: number; status: 'pending' | 'paid' | 'rejected'; createdAt: number; details?: string; bank?: string | null };
@@ -177,6 +183,8 @@ Object.assign(LOC.ZH, {"Games": "游戏", "Stake your NFT and upgrade it into a 
 Object.assign(LOC.AR, {"Games": "الألعاب", "Stake your NFT and upgrade it into a pricier one": "راهن بـ NFT الخاص بك وحوّله إلى NFT أغلى", "Your NFT": "NFT الخاص بك", "You get": "ستحصل على", "chance": "الاحتمال", "Upgrade": "ترقية", "All": "الكل", "My NFTs": "NFT الخاصة بي", "No suitable NFTs in the market": "لا توجد NFT مناسبة في السوق", "You have no gifts to upgrade": "ليس لديك هدايا للترقية", "Floor": "الحد الأدنى", "No floor price for this collection in the market": "لا يوجد حد أدنى للسعر لهذه المجموعة في السوق", "Chance is below 1%, choose a cheaper NFT": "الاحتمال أقل من 1%، اختر NFT أرخص", "Your NFT is valued at its collection floor (the lowest market price). Chance = floor ÷ target price. A lost NFT stays with the market, a won one goes straight to My gifts.": "تُقدَّر قيمة NFT الخاص بك بالحد الأدنى لسعر مجموعته (أقل سعر في السوق). الاحتمال = الحد الأدنى ÷ سعر الهدف. الـ NFT الخاسر يبقى في السوق، والرابح يذهب مباشرة إلى «هداياي».", "You won!": "لقد فزت!", "Better luck next time": "حظاً أوفر في المرة القادمة", "The gift is now in My gifts": "الهدية الآن في «هداياي»", "Your NFT stayed with the market": "بقي NFT الخاص بك في السوق", "Chance": "الاحتمال", "roll": "الرقم", "Play again": "العب مجدداً", "This gift is no longer available": "هذه الهدية لم تعد متاحة", "This gift is listed for sale": "هذه الهدية معروضة للبيع", "This NFT is no longer available": "هذا الـ NFT لم يعد متاحاً", "No floor price for this collection": "لا يوجد حد أدنى لسعر هذه المجموعة", "The price changed, try again": "تغيّر السعر، حاول مرة أخرى", "Choose an NFT worth more than yours": "اختر NFT أغلى من الخاص بك"});
 Object.assign(LOC.ZH, {"Play": "开始", "Slide to buy": "滑动购买", "Purchasing": "正在购买", "Balance after purchase": "购买后余额", "The gift will appear in My gifts right away.": "礼物将立即出现在“我的礼物”中。", "Gift purchased and added to My gifts": "礼物已购买并添加到“我的礼物”", "GetGems floor": "GetGems 地板价", "Playerok market floor": "Playerok 市场地板价", "just now": "刚刚", "min ago": "分钟前", "No floor price available for this collection": "该系列暂无地板价", "Could not get the GetGems floor, try again later": "无法获取 GetGems 地板价，请稍后重试", "This gift is no longer available": "此礼物已不可用", "The price changed. The catalog was refreshed, try again": "价格已变化，目录已刷新，请重试", "The purchase could not be completed": "无法完成购买", "Your NFT is valued at the live market floor of its collection (the lowest listed price). Chance = floor ÷ target price. A lost NFT stays with the market, a won one goes straight to My gifts.": "您的 NFT 按其系列在 GetGems 的实时地板价（最低挂牌价）估值。概率 = 地板价 ÷ 目标价格。输掉的 NFT 留在市场，赢得的会直接进入“我的礼物”。"});
 Object.assign(LOC.AR, {"Play": "العب", "Slide to buy": "اسحب للشراء", "Purchasing": "جارٍ الشراء", "Balance after purchase": "الرصيد بعد الشراء", "The gift will appear in My gifts right away.": "ستظهر الهدية في «هداياي» فوراً.", "Gift purchased and added to My gifts": "تم شراء الهدية وإضافتها إلى «هداياي»", "GetGems floor": "الحد الأدنى في GetGems", "Playerok market floor": "الحد الأدنى في سوق Playerok", "just now": "الآن", "min ago": "دقيقة مضت", "No floor price available for this collection": "لا يوجد حد أدنى لسعر هذه المجموعة", "Could not get the GetGems floor, try again later": "تعذّر الحصول على الحد الأدنى من GetGems، حاول لاحقاً", "This gift is no longer available": "لم تعد هذه الهدية متاحة", "The price changed. The catalog was refreshed, try again": "تغيّر السعر وتم تحديث الكتالوج، حاول مرة أخرى", "The purchase could not be completed": "تعذّر إتمام الشراء", "Your NFT is valued at the live market floor of its collection (the lowest listed price). Chance = floor ÷ target price. A lost NFT stays with the market, a won one goes straight to My gifts.": "تُقدَّر قيمة NFT الخاص بك بالحد الأدنى الفعلي لسعر مجموعته على GetGems (أقل سعر معروض). الاحتمال = الحد الأدنى ÷ سعر الهدف. الـ NFT الخاسر يبقى في السوق، والرابح يذهب مباشرة إلى «هداياي»."});
+Object.assign(LOC.ZH, {"Contract": "合约", "Crash": "Crash", "Swap 3–10 of your NFTs for one random reward": "用 3–10 个 NFT 换取一个随机奖励", "The multiplier grows, cash out before it crashes": "倍数不断上升，在崩盘前提现", "Provably Fair": "可证明公平", "Selected": "已选择", "Total at floor": "地板价总额", "Budget (−5%)": "预算（−5%）", "Possible rewards": "可能的奖励", "Select at least 3 NFTs": "请至少选择 3 个 NFT", "No suitable rewards, add more NFTs": "没有合适的奖励，请添加更多 NFT", "Sign contract": "签署合约", "Contract completed": "合约已完成", "Given": "已付出", "received": "获得", "Reward pool": "奖励池", "Close": "关闭", "You have no gifts for a contract": "您没有可用于合约的礼物", "Balance": "余额", "Bet, ₽": "下注，₽", "Auto cash-out, x (optional)": "自动提现 x（可选）", "Place bet": "下注", "Cash out": "提现", "Place your bet": "请下注", "Growing…": "上升中…", "Crashed!": "崩盘！", "Cashed out!": "已提现！", "Cashed out at": "提现于", "Crashed at": "崩盘于", "Crash point": "崩盘点", "Minimum bet is 10 ₽": "最低下注 10 ₽", "A round is already running": "回合已在进行", "The round is already over": "回合已结束", "Select 3 to 10 NFTs": "请选择 3 到 10 个 NFT", "One of the gifts is unavailable": "其中一个礼物不可用", "A gift is listed for sale": "有礼物正在出售", "The reward is gone, try again": "奖励已不可用，请重试", "No floor price for a collection": "某系列没有地板价", "Floor price is temporarily unavailable": "地板价暂时不可用", "Server seed hash (SHA-256)": "服务器种子哈希 (SHA-256)", "Your client seed": "您的客户端种子", "Games on this seed": "此种子的游戏数", "Rotate seed and reveal the old one": "更换种子并公开旧种子", "Revealed seed": "已公开的种子", "games": "局", "Verify a game": "验证游戏", "Server seed (revealed)": "服务器种子（已公开）", "Client seed": "客户端种子", "Verify": "验证", "Game history": "游戏记录", "No games yet.": "暂无游戏。", "win": "胜", "loss": "负", "crash": "崩盘", "Client seed saved": "客户端种子已保存", "Seed rotated, the old one is revealed": "种子已更换，旧种子已公开", "The server seed of this game is revealed after you rotate the seed.": "更换种子后将公开此局的服务器种子。", "Check the server seed": "请检查服务器种子"});
+Object.assign(LOC.AR, {"Contract": "العقد", "Crash": "Crash", "Swap 3–10 of your NFTs for one random reward": "بدّل 3–10 من NFT الخاصة بك بمكافأة عشوائية واحدة", "The multiplier grows, cash out before it crashes": "المضاعف يرتفع، اسحب قبل الانهيار", "Provably Fair": "نزاهة قابلة للإثبات", "Selected": "المحدد", "Total at floor": "الإجمالي بالحد الأدنى", "Budget (−5%)": "الميزانية (−5%)", "Possible rewards": "المكافآت المحتملة", "Select at least 3 NFTs": "اختر 3 NFT على الأقل", "No suitable rewards, add more NFTs": "لا توجد مكافآت مناسبة، أضف المزيد من NFT", "Sign contract": "توقيع العقد", "Contract completed": "اكتمل العقد", "Given": "المدفوع", "received": "المستلم", "Reward pool": "مجموعة المكافآت", "Close": "إغلاق", "You have no gifts for a contract": "ليس لديك هدايا للعقد", "Balance": "الرصيد", "Bet, ₽": "الرهان، ₽", "Auto cash-out, x (optional)": "سحب تلقائي x (اختياري)", "Place bet": "ضع الرهان", "Cash out": "اسحب", "Place your bet": "ضع رهانك", "Growing…": "يرتفع…", "Crashed!": "انهار!", "Cashed out!": "تم السحب!", "Cashed out at": "سُحب عند", "Crashed at": "انهار عند", "Crash point": "نقطة الانهيار", "Minimum bet is 10 ₽": "الحد الأدنى للرهان 10 ₽", "A round is already running": "هناك جولة قيد التشغيل", "The round is already over": "انتهت الجولة", "Select 3 to 10 NFTs": "اختر من 3 إلى 10 NFT", "One of the gifts is unavailable": "إحدى الهدايا غير متاحة", "A gift is listed for sale": "هدية معروضة للبيع", "The reward is gone, try again": "لم تعد المكافأة متاحة، حاول مرة أخرى", "No floor price for a collection": "لا يوجد حد أدنى لمجموعة", "Floor price is temporarily unavailable": "الحد الأدنى للسعر غير متاح مؤقتاً", "Server seed hash (SHA-256)": "هاش بذرة الخادم (SHA-256)", "Your client seed": "بذرة العميل الخاصة بك", "Games on this seed": "الألعاب على هذه البذرة", "Rotate seed and reveal the old one": "غيّر البذرة واكشف القديمة", "Revealed seed": "البذرة المكشوفة", "games": "ألعاب", "Verify a game": "تحقق من لعبة", "Server seed (revealed)": "بذرة الخادم (المكشوفة)", "Client seed": "بذرة العميل", "Verify": "تحقق", "Game history": "سجل الألعاب", "No games yet.": "لا توجد ألعاب بعد.", "win": "فوز", "loss": "خسارة", "crash": "انهيار", "Client seed saved": "تم حفظ بذرة العميل", "Seed rotated, the old one is revealed": "تم تغيير البذرة وكشف القديمة", "The server seed of this game is revealed after you rotate the seed.": "ستُكشف بذرة الخادم لهذه اللعبة بعد تغيير البذرة.", "Check the server seed": "تحقق من بذرة الخادم"});
 
 function getTelegramUser(): TelegramUser | null {
   const user = window.Telegram?.WebApp?.initDataUnsafe?.user;
@@ -224,9 +232,22 @@ function openGift(url: string) {
   else window.open(url, '_blank', 'noopener');
 }
 
+type BanItem = { id: string; kind: 'user' | 'username' | 'ip' | 'device'; value: string; reason: string | null; by: string | null; at: number };
+let onBanned: (() => void) | null = null;
+function getDeviceId(): string {
+  try {
+    let id = localStorage.getItem('playerok.device') || '';
+    if (!id) { id = ((window.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36)) + '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40); localStorage.setItem('playerok.device', id); }
+    return id;
+  } catch { return ''; }
+}
+const deviceHeaders = (): Record<string, string> => { const id = getDeviceId(); return id ? { 'x-device-id': id } : {}; };
+const failIfBanned = (response: Response, data: { error?: unknown }) => { if (response.status === 403 && data.error === 'banned') onBanned?.(); };
+
 async function apiGet<T>(path: string): Promise<T> {
-  const response = await fetch(path, { method: 'GET', cache: 'no-store' });
+  const response = await fetch(path, { method: 'GET', cache: 'no-store', headers: deviceHeaders() });
   const data = await response.json().catch(() => ({}));
+  failIfBanned(response, data);
   if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : `Request failed (${response.status}).`);
   return data as T;
 }
@@ -236,10 +257,11 @@ async function adminPost<T>(path: string, payload: Record<string, unknown>): Pro
   if (!initData) throw new Error('Open the Mini App inside Telegram as an administrator.');
   const response = await fetch(path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...deviceHeaders() },
     body: JSON.stringify({ ...payload, initData })
   });
   const data = await response.json().catch(() => ({}));
+  failIfBanned(response, data);
   if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : `Request failed (${response.status}).`);
   return data as T;
 }
@@ -379,9 +401,16 @@ function App() {
   const [summary, setSummary] = useState<Record<string, number> | null>(null);
   const [userCard, setUserCard] = useState<Record<string, string | number> | null>(null);
   const [cardId, setCardId] = useState('');
-  const [game, setGame] = useState<'upgrade' | null>(() => new URLSearchParams(window.location.search).get('game') === 'upgrade' ? 'upgrade' : null);
+  const [game, setGame] = useState<'upgrade' | 'contract' | 'crash' | null>(() => { const g = new URLSearchParams(window.location.search).get('game'); return g === 'upgrade' || g === 'contract' || g === 'crash' ? g : null; });
   const [turboMode, setTurboMode] = useState(false);
   const [up, setUp] = useState({ giftId: null as string | null, targetId: null as string | null, mult: 0, view: 'mine' as 'mine' | 'market', angle: 0, spinning: false, busy: false, msg: '', result: null as UpgradeResult | null });
+  const [banned, setBanned] = useState(false);
+  const [bans, setBans] = useState<BanItem[]>([]);
+  const [banForm, setBanForm] = useState({ kind: 'user' as BanItem['kind'], value: '', reason: '' });
+  const [ct, setCt] = useState({ ids: [] as string[], busy: false, msg: '', result: null as ContractResult | null });
+  const [cr, setCr] = useState({ bet: '100', auto: '', round: null as null | { id: string; bet: number; startedAt: number }, mult: 1, phase: 'idle' as 'idle' | 'running' | 'crashed' | 'cashed', finished: null as CrashFinished | null, busy: false, msg: '', offset: 0 });
+  const [fair, setFair] = useState({ open: false, state: null as FairState | null, busy: false, seedInput: '', v: { serverSeed: '', clientSeed: '', nonce: '0', game: 'upgrade' }, out: '', note: '' });
+  const [gameLog, setGameLog] = useState<GameLogItem[]>([]);
   const [myGifts, setMyGifts] = useState<MyGift[]>([]);
   const [sell, setSell] = useState<{ id: string; price: string } | null>(null);
   const [ugForm, setUgForm] = useState({ telegramId: '', links: '' });
@@ -603,6 +632,140 @@ function App() {
   const tier = (c: number) => c >= 50 ? 'hi' : c >= 20 ? 'mid' : 'lo';
   const shownChance = up.result ? up.result.chance : upChance;
   const upTargets = useMemo(() => catalog.filter(g => g.price != null && !g.sellerId && (!upValue || (g.price > upValue && g.price >= upValue * up.mult))).sort((a, b) => (a.price ?? 0) - (b.price ?? 0)), [catalog, upValue, up.mult]);
+  // ===== Provably Fair: проверка, смена сида =====
+  const loadFair = () => userPost<FairState>('/api/fair', { action: 'state' }).then(d => setFair(o => ({ ...o, state: d, seedInput: d.clientSeed }))).catch(() => {});
+  const openFair = (prefill?: { serverSeed?: string | null; clientSeed?: string | null; nonce?: number | null; game?: string; hash?: string | null }) => {
+    setFair(o => ({ ...o, open: true, out: '', note: prefill && !prefill.serverSeed && prefill.hash ? tx('Серверный сид этой игры раскроется после смены сида.', 'The server seed of this game is revealed after you rotate the seed.') : '', v: prefill ? { serverSeed: prefill.serverSeed ?? '', clientSeed: prefill.clientSeed ?? o.v.clientSeed, nonce: String(prefill.nonce ?? 0), game: prefill.game ?? o.v.game } : o.v }));
+    void loadFair();
+  };
+  const closeFair = () => setFair(o => ({ ...o, open: false }));
+  const saveClientSeed = async () => {
+    try { const d = await userPost<FairState>('/api/fair', { action: 'client_seed', clientSeed: fair.seedInput }); setFair(o => ({ ...o, state: d, seedInput: d.clientSeed })); showToast(tx('Клиентский сид сохранён', 'Client seed saved')); }
+    catch (error) { showToast(error instanceof Error && error.message === 'invalid_seed' ? tx('Только буквы, цифры, - и _ (до 32)', 'Letters, digits, - and _ only (up to 32)') : tx('Ошибка', 'Error')); }
+  };
+  const rotateSeed = async () => {
+    setFair(o => ({ ...o, busy: true }));
+    try { const d = await userPost<FairState>('/api/fair', { action: 'rotate' }); setFair(o => ({ ...o, state: d, busy: false, seedInput: d.clientSeed })); showToast(tx('Сид сменён, старый раскрыт', 'Seed rotated, the old one is revealed')); }
+    catch { setFair(o => ({ ...o, busy: false })); }
+  };
+  const verifyFair = async () => {
+    try {
+      const enc = new TextEncoder();
+      const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+      const seed = fair.v.serverSeed.trim();
+      const key = await crypto.subtle.importKey('raw', enc.encode(seed), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+      const h = hex(await crypto.subtle.sign('HMAC', key, enc.encode(`${fair.v.clientSeed}:${Number(fair.v.nonce)}:${fair.v.game}:0`)));
+      const f = parseInt(h.slice(0, 13), 16) / 2 ** 52;
+      const lines = [`SHA-256(serverSeed) = ${hex(await crypto.subtle.digest('SHA-256', enc.encode(seed)))}`, `f = ${f.toFixed(12)}`];
+      if (fair.v.game === 'upgrade') lines.push(`roll = floor(f × 1e7) / 1e5 = ${(Math.floor(f * 1e7) / 1e5).toFixed(5)}`);
+      if (fair.v.game === 'crash') lines.push(`crash = min(1000, max(1, floor(0.97 / (1 − f) × 100) / 100)) = x${Math.min(1000, Math.max(1, Math.floor(0.97 / (1 - f) * 100) / 100)).toFixed(2)}`);
+      if (fair.v.game === 'contract') lines.push(`index = floor(f × ${tx('размер пула', 'pool size')}) ; f = ${f.toFixed(6)}`);
+      setFair(o => ({ ...o, out: lines.join('\n') }));
+    } catch { setFair(o => ({ ...o, out: tx('Проверьте серверный сид', 'Check the server seed') })); }
+  };
+  useEffect(() => {
+    if (tab !== 'profile' || !window.Telegram?.WebApp?.initData) return;
+    userPost<{ items: GameLogItem[] }>('/api/fair', { action: 'history' }).then(d => setGameLog(d.items)).catch(() => {});
+  }, [tab, fair.state?.nonce]);
+
+  // ===== Crash =====
+  const crashCurve = (m: number) => {
+    const e = Math.log(Math.max(1, m)) / 0.07, T = Math.max(8, e), M = Math.max(2, m); const pts: string[] = [];
+    for (let k = 0; k <= 40; k++) { const t = e * k / 40; pts.push(`${(5 + t / T * 290).toFixed(1)},${(150 - (Math.exp(0.07 * t) - 1) / (M - 1) * 138).toFixed(1)}`); }
+    return pts.join(' ');
+  };
+  const crashErr = (code: string) => ({ insufficient_funds: tx('Недостаточно средств на балансе', 'Insufficient balance'), round_active: tx('Раунд уже идёт', 'A round is already running'), invalid_bet: tx('Ставка от 10 ₽ до лимита', 'Bet from 10 ₽ up to the limit'), invalid_auto: tx('Авто-вывод от 1.01 до 1000', 'Auto cash-out from 1.01 to 1000'), round_closed: tx('Раунд уже завершён', 'The round is already over') } as Record<string, string>)[code] ?? code;
+  const applyCrashFinished = (f: CrashFinished, balance: number) => {
+    setCr(o => ({ ...o, phase: f.status, mult: f.multiplier, finished: f, round: null, busy: false }));
+    setStats(o => ({ ...o, balance }));
+    window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.(f.status === 'cashed' ? 'success' : 'error');
+  };
+  useEffect(() => {
+    if (tab !== 'games' || game !== 'crash' || !window.Telegram?.WebApp?.initData) return;
+    userPost<CrashState>('/api/crash', { action: 'state' }).then(d => {
+      setStats(o => ({ ...o, balance: d.balance }));
+      if (d.active) setCr(o => ({ ...o, phase: 'running', round: { id: d.active!.id, bet: d.active!.bet, startedAt: d.active!.startedAt }, offset: d.active!.serverNow - Date.now(), finished: null }));
+      else if (d.finished) applyCrashFinished(d.finished, d.balance);
+    }).catch(() => {});
+  }, [tab, game]);
+  useEffect(() => {
+    if (cr.phase !== 'running' || !cr.round) return;
+    const round = cr.round; const offset = cr.offset; let raf = 0, alive = true, last = 0;
+    const tick = (now: number) => {
+      if (!alive) return;
+      if (now - last > 45) { last = now; const el = Date.now() + offset - round.startedAt; setCr(o => o.phase === 'running' ? { ...o, mult: Math.max(1, Math.floor(Math.exp(0.07 * el / 1000) * 100) / 100) } : o); }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    const poll = window.setInterval(() => { userPost<CrashState>('/api/crash', { action: 'state' }).then(d => { if (d.finished) applyCrashFinished(d.finished, d.balance); }).catch(() => {}); }, 900);
+    return () => { alive = false; cancelAnimationFrame(raf); window.clearInterval(poll); };
+  }, [cr.phase, cr.round?.id]);
+  const placeBet = async () => {
+    if (cr.busy) return;
+    const bet = Number(cr.bet.replace(',', '.'));
+    if (!(bet >= 10)) { setCr(o => ({ ...o, msg: crashErr('invalid_bet') })); return; }
+    setCr(o => ({ ...o, busy: true, msg: '', finished: null, phase: 'idle', mult: 1 }));
+    try {
+      const r = await userPost<CrashState>('/api/crash', { action: 'bet', bet, auto: cr.auto.trim() ? Number(cr.auto.replace(',', '.')) : undefined });
+      setStats(o => ({ ...o, balance: r.balance }));
+      if (r.finished) applyCrashFinished(r.finished, r.balance);
+      else if (r.active) setCr(o => ({ ...o, busy: false, phase: 'running', round: { id: r.active!.id, bet: r.active!.bet, startedAt: r.active!.startedAt }, offset: r.active!.serverNow - Date.now(), mult: 1 }));
+    } catch (error) { setCr(o => ({ ...o, busy: false, msg: crashErr(error instanceof Error ? error.message : '') })); }
+  };
+  const cashOut = async () => {
+    if (!cr.round || cr.busy) return;
+    setCr(o => ({ ...o, busy: true }));
+    try { const r = await userPost<CrashState>('/api/crash', { action: 'cashout', roundId: cr.round.id }); if (r.finished) applyCrashFinished(r.finished, r.balance); }
+    catch (error) {
+      setCr(o => ({ ...o, busy: false, msg: crashErr(error instanceof Error ? error.message : '') }));
+      userPost<CrashState>('/api/crash', { action: 'state' }).then(d => { if (d.finished) applyCrashFinished(d.finished, d.balance); }).catch(() => {});
+    }
+  };
+
+  // ===== Contract =====
+  const ctGifts = eligible.filter(g => ct.ids.includes(g.id));
+  const ctValues = ctGifts.map(g => floorOf(g.collection));
+  const ctMissing = ctValues.some(v => v === undefined);
+  const ctTotal = Math.round(ctValues.reduce<number>((a, v) => a + (v ?? 0), 0) * 100) / 100;
+  const ctBudget = Math.floor(ctTotal * 0.95 * 100) / 100;
+  const ctPool = ctGifts.length >= 3 && !ctMissing ? catalog.filter(g => g.price != null && !g.sellerId && g.price <= ctBudget && g.price >= ctBudget * 0.4).sort((a, b) => (a.price ?? 0) - (b.price ?? 0)) : [];
+  const playContract = async () => {
+    if (ct.busy || ctGifts.length < 3 || ctMissing || !ctPool.length) return;
+    setCt(o => ({ ...o, busy: true, msg: '' }));
+    try {
+      const r = await userPost<ContractResult>('/api/contract', { action: 'play', giftIds: ct.ids });
+      setCt(o => ({ ...o, busy: false, ids: [], result: r }));
+      window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.('success');
+      userPost<{ items: MyGift[] }>('/api/mygifts', { action: 'me' }).then(d => setMyGifts(d.items)).catch(() => {});
+      void refreshCatalog();
+    } catch (error) {
+      const code = error instanceof Error ? error.message : '';
+      const known: Record<string, string> = { bad_selection: tx('Выберите от 3 до 10 NFT', 'Select 3 to 10 NFTs'), gift_not_found: tx('Один из подарков недоступен', 'One of the gifts is unavailable'), gift_listed: tx('Подарок выставлен на продажу', 'A gift is listed for sale'), target_not_found: tx('Награда уже недоступна, попробуйте ещё раз', 'The reward is gone, try again'), no_floor: tx('Нет флора для коллекции', 'No floor price for a collection'), floor_unavailable: tx('Флор временно недоступен', 'Floor price is temporarily unavailable'), price_changed: tx('Цена изменилась, попробуйте ещё раз', 'The price changed, try again'), no_candidates: tx('Нет подходящих наград, добавьте ещё NFT', 'No suitable rewards, add more NFTs') };
+      setCt(o => ({ ...o, busy: false, msg: known[code] ?? code }));
+      if (code === 'price_changed' || code === 'target_not_found') void refreshCatalog();
+    }
+  };
+  const gameName = (g: string) => g === 'upgrade' ? 'Upgrade' : g === 'crash' ? 'Crash' : 'Contract';
+  const gameInfo = (g: GameLogItem) => {
+    const d = g.detail as Record<string, string | number | string[]>;
+    if (g.game === 'upgrade') return `${d.stake} → ${d.target} · ${d.chance}%`;
+    if (g.game === 'crash') return g.win ? `x${Number(d.multiplier).toFixed(2)}` : `${tx('крах', 'crash')} x${Number(d.crashPoint).toFixed(2)}`;
+    return `${Array.isArray(d.gifts) ? d.gifts.length : 0} NFT → ${d.target}`;
+  };
+  // ===== Баны: проверка при запуске и управление в админке =====
+  useEffect(() => {
+    onBanned = () => setBanned(true);
+    fetch('/api/ban', { method: 'POST', headers: { 'Content-Type': 'application/json', ...deviceHeaders() }, body: JSON.stringify({ action: 'status', initData: window.Telegram?.WebApp?.initData || '' }) })
+      .then(r => r.ok ? r.json() : null).then(d => { if (d?.banned) setBanned(true); }).catch(() => {});
+    return () => { onBanned = null; };
+  }, []);
+  const loadBans = () => adminPost<{ items: BanItem[] }>('/api/ban', { action: 'list' }).then(d => setBans(d.items)).catch(() => {});
+  useEffect(() => { if (tab === 'admin' && isAdmin) void loadBans(); }, [tab, isAdmin]);
+  const banCall = async (body: Record<string, unknown>, done: string) => {
+    try { const d = await adminPost<{ items: BanItem[] }>('/api/ban', body); setBans(d.items); showToast(done); }
+    catch (error) { const m = error instanceof Error ? error.message : ''; showToast(m === 'invalid_value' ? tx('Неверное значение', 'Invalid value') : m === 'cannot_ban_admin' ? tx('Администратора забанить нельзя', 'An administrator cannot be banned') : m); }
+  };
+  const addBan = () => { if (banForm.value.trim()) void banCall({ action: 'add', kind: banForm.kind, value: banForm.value, reason: banForm.reason }, tx('Забанен', 'Banned')).then(() => setBanForm(o => ({ ...o, value: '' }))); };
   const closeUpgrade = () => setUp(o => ({ ...o, result: null, giftId: null, targetId: null, msg: '', view: 'mine' }));
   const playUpgrade = async () => {
     if (!upStake || !upTarget || !upValue || upChance < 1 || up.busy) return;
@@ -787,8 +950,9 @@ function App() {
     fetch('/api/device', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: app.initData, deviceId: id, info: { platform: app.platform, version: app.version, screen: `${window.screen.width}x${window.screen.height}`, lang: navigator.language, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } }) }).catch(() => {});
   }, []);
   const userPost = async <T,>(path: string, body: Record<string, unknown>): Promise<T> => {
-    const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, initData: window.Telegram?.WebApp?.initData || '' }) });
+    const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...deviceHeaders() }, body: JSON.stringify({ ...body, initData: window.Telegram?.WebApp?.initData || '' }) });
     const data = await response.json().catch(() => ({}));
+    failIfBanned(response, data);
     if (!response.ok) throw new Error(data.error || 'Request failed');
     return data as T;
   };
@@ -1018,6 +1182,7 @@ function App() {
   const fullName = telegramUser ? [telegramUser.first_name, telegramUser.last_name].filter(Boolean).join(' ') : '';
   const initials = fullName ? fullName.slice(0, 1).toUpperCase() : 'P';
 
+  if (banned) return <div className="ban-screen"><div className="ban-emoji" role="img" aria-label="banned">🚫</div><p>You are banned</p></div>;
   return <div className="app-shell" data-theme={theme}>
     <header className="topbar">
       <button className="brand" onClick={() => go('market')} aria-label="Playerok home">
@@ -1039,7 +1204,7 @@ function App() {
     </header>
 
     <main key={tab} className={`main-content ${dir}${leaving ? ' leaving' : ''}`}>
-      {tab === 'games' && game !== 'upgrade' && <section className="games-page">
+      {tab === 'games' && game === null && <section className="games-page">
         <div className="page-heading"><div><span className="eyebrow">PLAYEROK</span><h1>{tx('Игры', 'Games')}</h1></div><div className="heading-icon"><Gamepad2 size={22}/></div></div>
         <button type="button" className="game-hero" onClick={() => setGame('upgrade')}>
           <span className="gh-bg" aria-hidden="true">
@@ -1058,9 +1223,12 @@ function App() {
             <span className="gh-cta"><Zap size={14}/>{tx('Играть', 'Play')}<ArrowRight size={14}/></span>
           </span>
         </button>
+        <button type="button" className="game-mini" onClick={() => setGame('contract')}><span className="game-ico"><Layers size={24}/></span><span className="game-text"><b>{tx('Контракт', 'Contract')}</b><small>{tx('Обменяйте 3–10 своих NFT на один случайный', 'Swap 3–10 of your NFTs for one random reward')}</small></span><ArrowRight size={18}/></button>
+        <button type="button" className="game-mini" onClick={() => setGame('crash')}><span className="game-ico crash"><TrendingUp size={24}/></span><span className="game-text"><b>Crash</b><small>{tx('Множитель растёт, успейте забрать выигрыш до краха', 'The multiplier grows, cash out before it crashes')}</small></span><ArrowRight size={18}/></button>
+        <button type="button" className="fair-link" onClick={() => openFair()}><ShieldCheck size={16}/>{tx('Честная игра · Provably Fair', 'Provably Fair')}</button>
       </section>}
       {tab === 'games' && game === 'upgrade' && <section className="up-page">
-        <div className="up-head"><button type="button" className="up-back" aria-label={t.back} onClick={() => { setGame(null); closeUpgrade(); }}><ArrowLeft size={18}/></button><h1>Upgrade</h1><button type="button" className={`up-turbo${turboMode ? " active" : ""}`} onClick={() => setTurboMode(v => !v)}><Zap size={15}/>{tx("Турбо", "Turbo")} · 1.5s</button></div>
+        <div className="up-head"><button type="button" className="up-back" aria-label={t.back} onClick={() => { setGame(null); closeUpgrade(); }}><ArrowLeft size={18}/></button><h1>Upgrade</h1><button type="button" className="up-back fair-mini" aria-label="Provably fair" onClick={() => openFair({ game: 'upgrade' })}><ShieldCheck size={18}/></button><button type="button" className={`up-turbo${turboMode ? " active" : ""}`} onClick={() => setTurboMode(v => !v)}><Zap size={15}/>{tx("Турбо", "Turbo")} · 1.5s</button></div>
         <div className="up-wheel panel up-arena">
           <div className="up-arena-glow" aria-hidden="true"/>
           <svg viewBox="0 0 200 200" className="up-svg" aria-hidden="true">
@@ -1099,6 +1267,54 @@ function App() {
           : (upTargets.length === 0 ? <p className="up-hint">{tx('Нет подходящих NFT в маркете', 'No suitable NFTs in the market')}</p>
           : <div className="up-grid">{upTargets.slice(0, 60).map(g => <button key={g.id} type="button" className={up.targetId === g.id ? 'up-card sel' : 'up-card'} onClick={() => setUp(o => ({ ...o, targetId: g.id, msg: '' }))}><img src={g.image} alt="" loading="lazy"/><b>{g.collection} #{g.number}</b><small>{money(g.price ?? 0)}</small>{upValue && g.price ? <em className={`c-${tier(chanceOf(upValue, g.price))}`}>{chanceOf(upValue, g.price).toFixed(2)}%</em> : null}</button>)}</div>)}
         <p className="up-note">{tx('Цена вашего NFT равна актуальному флору его коллекции на рынке (самая низкая цена в продаже). Шанс = флор ÷ цена выбранного NFT. Проигравший NFT остаётся у маркета, выигранный сразу попадает в «Мои подарки».', 'Your NFT is valued at the live market floor of its collection (the lowest listed price). Chance = floor ÷ target price. A lost NFT stays with the market, a won one goes straight to My gifts.')}</p>
+      </section>}
+      {tab === 'games' && game === 'crash' && <section className="cr-page">
+        <div className="up-head"><button type="button" className="up-back" aria-label={t.back} onClick={() => setGame(null)}><ArrowLeft size={18}/></button><h1>Crash</h1><button type="button" className="up-back fair-mini" aria-label="Provably fair" onClick={() => openFair({ game: 'crash' })}><ShieldCheck size={18}/></button></div>
+        <div className={`cr-board panel ${cr.phase}`}>
+          <svg viewBox="0 0 300 160" className="cr-svg" aria-hidden="true">
+            <line x1="5" y1="150" x2="295" y2="150" className="cr-axis"/><line x1="5" y1="10" x2="5" y2="150" className="cr-axis"/>
+            {cr.phase !== 'idle' && <polyline className="cr-line" points={crashCurve(cr.mult)}/>}
+            {cr.phase !== 'idle' && (() => { const p = crashCurve(cr.mult).split(' ').pop()!.split(','); return <circle className="cr-dot" cx={p[0]} cy={p[1]} r="5"/>; })()}
+          </svg>
+          <div className="cr-mult"><b>x{cr.mult.toFixed(2)}</b><small>{cr.phase === 'idle' ? tx('Сделайте ставку', 'Place your bet') : cr.phase === 'running' ? tx('Растёт…', 'Growing…') : cr.phase === 'crashed' ? tx('Крах!', 'Crashed!') : tx('Забрано!', 'Cashed out!')}</small></div>
+        </div>
+        <div className="cr-balance"><span>{tx('Баланс', 'Balance')}</span><b>{money(stats.balance)}</b></div>
+        {cr.phase !== 'running' && <>
+          <label className="cr-field"><span>{tx('Ставка, ₽', 'Bet, ₽')}</span><input type="number" inputMode="decimal" min="10" value={cr.bet} onChange={e => setCr(o => ({ ...o, bet: e.target.value }))}/></label>
+          <div className="chips cr-chips">
+            <button type="button" onClick={() => setCr(o => ({ ...o, bet: '10' }))}>MIN</button>
+            <button type="button" onClick={() => setCr(o => ({ ...o, bet: String(Math.max(10, Math.floor((Number(o.bet) || 0) / 2))) }))}>½</button>
+            <button type="button" onClick={() => setCr(o => ({ ...o, bet: String(Math.floor((Number(o.bet) || 0) * 2)) }))}>×2</button>
+            <button type="button" onClick={() => setCr(o => ({ ...o, bet: String(Math.floor(stats.balance)) }))}>MAX</button>
+          </div>
+          <label className="cr-field"><span>{tx('Авто-вывод, x (необязательно)', 'Auto cash-out, x (optional)')}</span><input type="number" inputMode="decimal" min="1.01" placeholder="2.00" value={cr.auto} onChange={e => setCr(o => ({ ...o, auto: e.target.value }))}/></label>
+        </>}
+        {cr.phase === 'running' && cr.round
+          ? <button type="button" className="primary-btn up-go ready" disabled={cr.busy} onClick={cashOut}><Zap size={18}/>{tx('Забрать', 'Cash out')} · {money(cr.round.bet * cr.mult)}</button>
+          : <button type="button" className="primary-btn up-go ready" disabled={cr.busy} onClick={placeBet}><Rocket size={18}/>{cr.busy ? '…' : tx('Поставить', 'Place bet')}</button>}
+        {cr.msg && <p className="up-hint warn">{cr.msg}</p>}
+        {cr.finished && <div className={cr.finished.status === 'cashed' ? 'cr-result win' : 'cr-result lose'}>
+          <b>{cr.finished.status === 'cashed' ? `+${money(cr.finished.payout)}` : `−${money(cr.finished.bet)}`}</b>
+          <span>{cr.finished.status === 'cashed' ? `${tx('Вы забрали на', 'Cashed out at')} x${cr.finished.multiplier.toFixed(2)}` : `${tx('Крах на', 'Crashed at')} x${cr.finished.crashPoint.toFixed(2)}`}</span>
+          <small>{tx('Точка краха', 'Crash point')} x{cr.finished.crashPoint.toFixed(2)} · #{cr.finished.fair.nonce} · {cr.finished.fair.hash?.slice(0, 10)}…</small>
+        </div>}
+        <p className="up-note">{tx('Точка краха определяется честным числом до начала раунда и скрыта до конца. Ставка списывается с баланса, выигрыш зачисляется сразу. Преимущество казино 3%. Игры можно проверить в Provably Fair.', 'The crash point is fixed by a provably fair number before the round and hidden until it ends. The bet is taken from your balance and winnings are credited at once. House edge is 3%. Verify games in Provably Fair.')}</p>
+      </section>}
+      {tab === 'games' && game === 'contract' && <section className="ct-page">
+        <div className="up-head"><button type="button" className="up-back" aria-label={t.back} onClick={() => setGame(null)}><ArrowLeft size={18}/></button><h1>{tx('Контракт', 'Contract')}</h1><button type="button" className="up-back fair-mini" aria-label="Provably fair" onClick={() => openFair({ game: 'contract' })}><ShieldCheck size={18}/></button></div>
+        <div className="ct-summary panel">
+          <div><small>{tx('Выбрано', 'Selected')}</small><b>{ct.ids.length}/10</b></div>
+          <div><small>{tx('Сумма по флору', 'Total at floor')}</small><b>{ctMissing || !ctGifts.length ? '—' : money(ctTotal)}</b></div>
+          <div><small>{tx('Бюджет (−5%)', 'Budget (−5%)')}</small><b>{ctMissing || !ctGifts.length ? '—' : money(ctBudget)}</b></div>
+        </div>
+        <p className="up-hint">{ctPool.length ? `${tx('Возможных наград', 'Possible rewards')}: ${ctPool.length} · ${money(ctPool[0].price ?? 0)} – ${money(ctPool[ctPool.length - 1].price ?? 0)}` : ctGifts.length >= 3 && !ctMissing ? tx('Нет подходящих наград, добавьте ещё NFT', 'No suitable rewards, add more NFTs') : tx('Выберите минимум 3 NFT', 'Select at least 3 NFTs')}</p>
+        {ctPool.length > 0 && <div className="ct-preview">{ctPool.slice(0, 10).map(g => <img key={g.id} src={g.image} alt="" loading="lazy"/>)}</div>}
+        {ct.msg && <p className="up-hint warn">{ct.msg}</p>}
+        <button type="button" className="primary-btn up-go ready" disabled={ct.busy || ctGifts.length < 3 || ctMissing || !ctPool.length} onClick={playContract}><Layers size={18}/>{ct.busy ? '…' : tx('Подписать контракт', 'Sign contract')}</button>
+        {eligible.length === 0
+          ? <div className="personal-empty panel"><div className="personal-empty-icon"><Gift size={23}/></div><h3>{tx('Нет подарков для контракта', 'You have no gifts for a contract')}</h3><button type="button" className="primary-btn" onClick={() => { setGame(null); go('gifts'); }}>{tx('Пополнить подарки', 'Deposit gifts')}</button></div>
+          : <div className="up-grid">{eligible.map(g => { const v = floorOf(g.collection); const on = ct.ids.includes(g.id); return <button key={g.id} type="button" className={on ? 'up-card sel' : 'up-card'} onClick={() => setCt(o => ({ ...o, msg: '', ids: on ? o.ids.filter(x => x !== g.id) : o.ids.length < 10 ? [...o.ids, g.id] : o.ids }))}><img src={g.image} alt="" loading="lazy"/><b>{g.collection} #{g.number}</b><small>{tx('Флор', 'Floor')}: {v ? money(v) : '—'}</small>{on && <em>✓</em>}</button>; })}</div>}
+        <p className="up-note">{tx('Ваши NFT оцениваются по флору. Из подходящих наград маркета (от 40% до 100% бюджета) честным числом выбирается одна. Отданные NFT уходят в маркет, награда сразу попадает в «Мои подарки».', 'Your NFTs are valued at floor. One reward from the market (40% to 100% of the budget) is picked by a provably fair number. Your NFTs go to the market, the reward goes straight to My gifts.')}</p>
       </section>}
 
       {tab === 'market' && <section className="market-page">
@@ -1244,6 +1460,7 @@ function App() {
             ].sort((a, b) => b.at - a.at);
             return rows.length ? <ul className="hist-list">{rows.map(r => <li key={r.key}>{r.node}</li>)}</ul> : <p>{tx('Операций пока нет.', 'No transactions yet.')}</p>;
           })()}</div>
+          <div className="hist"><h3>{tx('История игр', 'Game history')}</h3>{gameLog.length === 0 ? <p>{tx('Игр пока нет.', 'No games yet.')}</p> : <ul className="hist-list">{gameLog.map(g => <li key={g.id}><div className="hist-row"><span className={g.win ? 'hist-ico profit' : 'hist-ico lose'}>{g.game === 'crash' ? <TrendingUp size={16}/> : g.game === 'contract' ? <Layers size={16}/> : <Rocket size={16}/>}</span><span className="hist-main"><b>{gameName(g.game)} · {g.win ? tx('победа', 'win') : tx('проигрыш', 'loss')}</b><small>{gameInfo(g)} · {dt(g.at)}</small></span><span className={g.win ? 'hist-amt plus' : 'hist-amt'}>{g.win ? '+' : '−'}{money(g.win ? g.payout : g.stake)}</span>{g.fair && <button type="button" className="hist-verify" aria-label="Verify" onClick={() => openFair({ serverSeed: g.fair?.serverSeed, clientSeed: g.fair?.clientSeed, nonce: g.fair?.nonce, game: g.game, hash: g.fair?.hash })}><ShieldCheck size={15}/></button>}</div></li>)}</ul>}</div>
           <div className="wd-card">
             <div className="wd-head"><div><span className="wd-kicker">{tx('ВЫВОД СРЕДСТВ', 'WITHDRAWAL')}</span><h3>{tx('Вывести средства', 'Withdraw funds')}</h3><small>{tx('Обработка до 48 часов', 'Processed within 48 hours')}</small></div><div className="wd-icon"><Banknote size={20}/></div></div>
             <div className="wd-tabs three">
@@ -1296,6 +1513,14 @@ function App() {
           {catalog.map(g => <div className="admin-gift-row" key={g.id}><img src={g.image} alt=""/><span><b>{g.collection} #{g.number}</b><small>{g.model} · {g.backdrop} · {g.symbol}</small><span className="price-edit"><input type="number" min="0" step="any" placeholder={tx('Цена ₽', 'Price ₽')} value={priceEdits[g.id] ?? (g.price ?? '')} onChange={e => setPriceEdits(old => ({ ...old, [g.id]: e.target.value }))}/><button type="button" aria-label="Save price" onClick={() => savePrice(g.id)}><CheckCircle2 size={15}/></button></span></span><button aria-label={`${t.delete} ${g.collection} ${g.number}`} onClick={() => deleteGift(g.id)}><Trash2 size={16}/></button></div>)}
         </section>
         <section className="admin-form panel">
+          <h2><X size={19}/>{tx('Баны', 'Bans')}</h2>
+          <div className="chips">{(['user', 'username', 'ip', 'device'] as const).map(k => <button type="button" key={k} className={banForm.kind === k ? 'on' : ''} onClick={() => setBanForm(o => ({ ...o, kind: k }))}>{k === 'user' ? 'Telegram ID' : k === 'username' ? 'Username' : k === 'ip' ? 'IP' : tx('Устройство', 'Device')}</button>)}</div>
+          <label>{banForm.kind === 'user' ? 'Telegram ID' : banForm.kind === 'username' ? '@username' : banForm.kind === 'ip' ? 'IP' : tx('ID устройства', 'Device ID')}<input value={banForm.value} onChange={e => setBanForm(o => ({ ...o, value: e.target.value }))}/></label>
+          <label>{tx('Причина (необязательно)', 'Reason (optional)')}<input maxLength={120} value={banForm.reason} onChange={e => setBanForm(o => ({ ...o, reason: e.target.value }))}/></label>
+          <button type="button" className="primary-btn admin-submit" onClick={addBan}>{tx('Забанить', 'Ban')}</button>
+          {bans.length === 0 ? <p className="admin-hint">{tx('Банов нет.', 'No bans.')}</p> : bans.map(b => <div className="admin-hist-row" key={b.id}><span><b>{b.kind === 'user' ? 'ID' : b.kind === 'username' ? '@' : b.kind === 'ip' ? 'IP' : tx('Устр.', 'Dev.')} · {b.value}</b><small>{b.reason || '—'} · {dt(b.at)}</small></span><button type="button" aria-label="Unban" onClick={() => void banCall({ action: 'remove', id: b.id }, tx('Разбанен', 'Unbanned'))}><Trash2 size={15}/></button></div>)}
+        </section>
+        <section className="admin-form panel">
           <h2><Banknote size={19}/>{tx('Заявки на вывод', 'Withdrawal requests')}</h2>
           {pendingWd.length === 0 ? <p className="admin-hint">{tx('Новых заявок нет.', 'No pending requests.')}</p> : pendingWd.map(w => <div className="wd-pending" key={w.id}>
             <span><b>{fmtWd(w.amount, w.currency)} <small>(≈ {fmt(w.amountRub)} ₽)</small></b><small>ID <code>{w.telegramId}</code> · {w.method === 'card' ? 'Карта' : w.method === 'sbp' ? 'СБП' : 'TON'}{w.bank ? ` · ${w.bank}` : ''}</small><small className="mono">{w.details}</small></span>
@@ -1316,6 +1541,7 @@ function App() {
           <h2><UserRound size={19}/>{tx('Карточка пользователя', 'User card')}</h2>
           <label>{t.userId}<input inputMode="numeric" value={cardId} onChange={e => setCardId(e.target.value.trim())} placeholder="123456789"/></label>
           <button type="button" className="primary-btn admin-submit" onClick={findUser}><Search size={17}/>{tx('Найти', 'Find')}</button>
+          {cardId && <div className="ban-actions"><button type="button" className="mg-ghost danger" onClick={() => void banCall({ action: 'ban_user', telegramId: cardId }, tx('Забанен: ID, username, устройства и IP', 'Banned: ID, username, devices and IPs'))}>{tx('Забанить полностью', 'Ban completely')}</button><button type="button" className="mg-ghost" onClick={() => void banCall({ action: 'unban_user', telegramId: cardId }, tx('Разбанен', 'Unbanned'))}>{tx('Разбанить', 'Unban')}</button></div>}
           {userCard && <div className="adm-grid">{([
             [tx('Баланс', 'Balance'), `${fmt(Number(userCard.balance))} ₽`], [tx('Потрачено', 'Spent'), `${fmt(Number(userCard.spent))} ₽`], [tx('Покупок', 'Purchases'), fmt(Number(userCard.purchases))], [tx('Устройств', 'Devices'), fmt(Number(userCard.devices))],
             [tx('Подарков', 'Gifts'), fmt(Number(userCard.gifts))], [tx('В продаже', 'Listed'), fmt(Number(userCard.listed))], [tx('Записей истории', 'History rows'), fmt(Number(userCard.history))], [tx('Устройство', 'Device'), String(userCard.lastDevice || '—')]
@@ -1420,6 +1646,41 @@ function App() {
       {buyMsg && <p className="up-hint warn">{buyMsg}</p>}
       <SlideToConfirm label={tx('Проведите, чтобы купить', 'Slide to buy')} doneLabel={tx('Покупаем…', 'Purchasing')} busy={buying} disabled={buyLocked && !buying} onConfirm={confirmPurchase} icon={<ShoppingBag size={20}/>}/>
       <small className="buy-note">{tx('Подарок сразу появится в «Мои подарки».', 'The gift will appear in My gifts right away.')}</small>
+    </div></div>}
+    {ct.result && <div className="modal-back" onClick={() => setCt(o => ({ ...o, result: null }))}><div className="modal-card up-result" role="dialog" onClick={e => e.stopPropagation()}>
+      <div className="up-badge win"><Layers size={26}/></div>
+      <h3>{tx('Контракт выполнен', 'Contract completed')}</h3>
+      <img className="up-result-img" src={ct.result.target.image} alt=""/>
+      <p><b>{ct.result.target.collection} #{ct.result.target.number}</b><br/>{tx('Подарок уже в «Мои подарки»', 'The gift is now in My gifts')}</p>
+      <small>{tx('Отдано', 'Given')} {money(ct.result.total)} · {tx('получено', 'received')} {money(ct.result.targetPrice)}</small>
+      <small>{tx('Пул наград', 'Reward pool')}: {ct.result.pool.count} · #{ct.result.fair.nonce} · {ct.result.fair.hash?.slice(0, 10)}…</small>
+      <button type="button" className="primary-btn" onClick={() => setCt(o => ({ ...o, result: null }))}>{tx('Закрыть', 'Close')}</button>
+      <button type="button" className="primary-btn modal-alt" onClick={() => { setCt(o => ({ ...o, result: null })); setGame(null); go('gifts'); }}>{tx('Мои подарки', 'My gifts')}</button>
+    </div></div>}
+    {fair.open && <div className="modal-back" onClick={closeFair}><div className="modal-card fair-modal" role="dialog" onClick={e => e.stopPropagation()}>
+      <button type="button" className="modal-x" aria-label="Close" onClick={closeFair}><X size={16}/></button>
+      <div className="modal-icon"><ShieldCheck size={24}/></div>
+      <h3>Provably Fair</h3>
+      <p>{tx('Результат каждой игры считается из секретного сида сервера. Его хеш виден заранее, сам сид раскрывается после смены, и вы можете проверить любую игру.', 'Every result is computed from a secret server seed. Its hash is shown in advance, the seed itself is revealed when you rotate it, and you can verify any game.')}</p>
+      {fair.state && <div className="fair-box">
+        <small>{tx('Хеш серверного сида (SHA-256)', 'Server seed hash (SHA-256)')}</small><code>{fair.state.hash}</code>
+        <small>{tx('Ваш клиентский сид', 'Your client seed')}</small>
+        <div className="fair-row"><input maxLength={32} value={fair.seedInput} onChange={e => setFair(o => ({ ...o, seedInput: e.target.value }))}/><button type="button" onClick={saveClientSeed}>OK</button></div>
+        <small>{tx('Игр на этом сиде', 'Games on this seed')}: {fair.state.nonce}</small>
+        <button type="button" className="admin-ghost" disabled={fair.busy} onClick={rotateSeed}>{tx('Сменить сид и раскрыть старый', 'Rotate seed and reveal the old one')}</button>
+        {fair.state.revealed.slice(0, 3).map(r => <div className="fair-rev" key={r.hash}><small>{tx('Раскрытый сид', 'Revealed seed')} · {r.games} {tx('игр', 'games')} · {r.clientSeed}</small><code>{r.serverSeed}</code></div>)}
+      </div>}
+      <h4>{tx('Проверка игры', 'Verify a game')}</h4>
+      <div className="fair-form">
+        <input placeholder={tx('Серверный сид (раскрытый)', 'Server seed (revealed)')} value={fair.v.serverSeed} onChange={e => setFair(o => ({ ...o, v: { ...o.v, serverSeed: e.target.value } }))}/>
+        <input placeholder={tx('Клиентский сид', 'Client seed')} value={fair.v.clientSeed} onChange={e => setFair(o => ({ ...o, v: { ...o.v, clientSeed: e.target.value } }))}/>
+        <div className="fair-row"><input type="number" min="0" placeholder="nonce" value={fair.v.nonce} onChange={e => setFair(o => ({ ...o, v: { ...o.v, nonce: e.target.value } }))}/>
+          <select value={fair.v.game} onChange={e => setFair(o => ({ ...o, v: { ...o.v, game: e.target.value } }))}><option value="upgrade">Upgrade</option><option value="crash">Crash</option><option value="contract">Contract</option></select></div>
+        <button type="button" className="primary-btn" onClick={verifyFair}>{tx('Проверить', 'Verify')}</button>
+      </div>
+      {fair.note && <p className="up-hint">{fair.note}</p>}
+      {fair.out && <pre className="fair-out">{fair.out}</pre>}
+      <small className="fair-formula">f = HMAC-SHA256(serverSeed, clientSeed:nonce:game:0) → 52 bit / 2^52</small>
     </div></div>}
     {buyGift && <div className="modal-back" onClick={() => setBuyGift(null)}><div className="modal-card" role="dialog" onClick={e => e.stopPropagation()}>
       <button className="modal-x" aria-label="Close" onClick={() => setBuyGift(null)}><X size={16}/></button>
